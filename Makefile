@@ -35,8 +35,10 @@ test:
 lint:
 	golangci-lint run ./...
 
-e2e: build
+# test:e2e builds the frontend first.
+e2e:
 	npm ci
+	npm --prefix web ci
 	npx playwright install chromium
 	npm run test:e2e
 
