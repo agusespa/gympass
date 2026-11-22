@@ -12,6 +12,11 @@
 	const MAX = 110;
 	/** Finger travel (px) ignored before a pull starts, so taps and small jitters don't count. */
 	const SLOP = 6;
+	/**
+	 * The spinner shows this long (ms) before the reload. The app comes back almost at once, and a
+	 * spinner that only flashes looks like nothing happened.
+	 */
+	const MIN_SPIN = 700;
 
 	let pull = $state(0);
 	let dragging = $state(false);
@@ -59,7 +64,7 @@
 			dragging = false;
 			pull = THRESHOLD;
 			refreshing = true;
-			location.reload();
+			setTimeout(() => location.reload(), MIN_SPIN);
 		};
 
 		addEventListener('touchstart', start, { passive: true });
