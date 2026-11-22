@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- The app icon. Edit this, then run `npm run icons` to regenerate every size.
+     Draw a full square without rounded corners; the script rounds them where needed.
+     Keep the mark inside the maskable safe zone: a circle of radius 204 around the centre. -->
+<!-- A chunky lime lightning bolt with slightly rough edges and a lighter left facet. -->
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#27272a"/><stop offset="1" stop-color="#09090b"/></linearGradient>
+<filter id="rough" x="-10%" y="-10%" width="120%" height="120%">
+  <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="7" result="warp"/>
+  <feDisplacementMap in="SourceGraphic" in2="warp" scale="3" xChannelSelector="R" yChannelSelector="G"/>
+</filter>
+</defs>
+<rect width="512" height="512" fill="url(#bg)"/>
+<g filter="url(#rough)" stroke-linejoin="round">
+  <!-- The bolt. -->
+  <polygon points="232,68 326,68 282,212 360,212 226,450 256,298 160,298" fill="#bef264"/>
+  <!-- Its left half, lit a shade lighter for a bevelled look. -->
+  <polygon points="232,68 279,68 236,212 282,212 226,450 256,298 160,298" fill="#d9f99d"/>
+</g>
+</svg>
