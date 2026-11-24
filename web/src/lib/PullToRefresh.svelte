@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { syncNow } from './sync.svelte.ts';
 
 	/**
 	 * Pull down from the top of the page to reload, like a browser tab. Only in the home-screen
 	 * app: Safari and Chrome tabs have their own, and two would reload twice. A reload picks up a
-	 * new app version, renews an expired login and syncs on start.
+	 * new app version and renews an expired login. It syncs first, while the spinner shows: the
+	 * reloaded page draws from the phone's data, so syncing only after it would show the old data
+	 * for a moment before the server's changes land.
 	 */
 
 	/** How far (px) the indicator has to come down before letting go reloads. */
@@ -17,6 +20,8 @@
 	 * spinner that only flashes looks like nothing happened.
 	 */
 	const MIN_SPIN = 700;
+	/** The longest (ms) a slow sync can hold up the reload; the reloaded page syncs again anyway. */
+	const MAX_SYNC_WAIT = 4000;
 
 	let pull = $state(0);
 	let dragging = $state(false);
@@ -64,7 +69,9 @@
 			dragging = false;
 			pull = THRESHOLD;
 			refreshing = true;
-			setTimeout(() => location.reload(), MIN_SPIN);
+			const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+			const synced = Promise.race([syncNow().catch(() => {}), wait(MAX_SYNC_WAIT)]);
+			void Promise.all([synced, wait(MIN_SPIN)]).then(() => location.reload());
 		};
 
 		addEventListener('touchstart', start, { passive: true });
