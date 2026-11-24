@@ -729,8 +729,9 @@
 		transform: rotate(180deg);
 	}
 
+	/* Folded, the header sits in the middle: as much room below it as above. */
 	section.collapsed {
-		padding-bottom: 0.5rem;
+		padding-bottom: 1.25rem;
 	}
 
 	.ex-menu {
