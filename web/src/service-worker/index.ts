@@ -2,7 +2,7 @@
  * Offline support: precache the app shell and build output, answer page
  * navigations from the network when possible (so an expired Cloudflare Access
  * session reaches the login page) and from the cached shell when offline.
- * /api is never intercepted.
+ * /api and the version file (read to spot a new release) are never intercepted.
  */
 import { self } from '$app/service-worker';
 import { assets, immutable } from '$app/manifest';
@@ -44,6 +44,7 @@ self.addEventListener('fetch', (event) => {
 	if (req.method !== 'GET') return;
 	const url = new URL(req.url);
 	if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+	if (url.pathname === '/_app/version.json') return;
 
 	if (req.mode === 'navigate') {
 		event.respondWith(

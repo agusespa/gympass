@@ -1,27 +1,26 @@
 <script lang="ts">
+	import { updated } from '$app/state';
 	import { onMount } from 'svelte';
-	import { syncNow } from './sync.svelte.ts';
+	import { sync, syncNow } from './sync.svelte.ts';
 
 	/**
-	 * Pull down from the top of the page to reload, like a browser tab. Only in the home-screen
-	 * app: Safari and Chrome tabs have their own, and two would reload twice. A reload picks up a
-	 * new app version and renews an expired login. It syncs first, while the spinner shows: the
-	 * reloaded page draws from the phone's data, so syncing only after it would show the old data
-	 * for a moment before the server's changes land.
+	 * Pull down from the top of the page to refresh. Only in the home-screen app: Safari and Chrome
+	 * tabs have their own pull to reload.
+	 *
+	 * A refresh syncs in place: the screens follow the local database, so the server's changes
+	 * show up without redrawing the page. It reloads only when a reload is what is needed: a new
+	 * app version is out, or the login expired and the reload goes through Cloudflare Access.
 	 */
 
-	/** How far (px) the indicator has to come down before letting go reloads. */
+	/** How far (px) the indicator has to come down before letting go refreshes. */
 	const THRESHOLD = 72;
 	const MAX = 110;
 	/** Finger travel (px) ignored before a pull starts, so taps and small jitters don't count. */
 	const SLOP = 6;
-	/**
-	 * The spinner shows this long (ms) before the reload. The app comes back almost at once, and a
-	 * spinner that only flashes looks like nothing happened.
-	 */
+	/** The spinner shows at least this long (ms): one that only flashes looks like nothing happened. */
 	const MIN_SPIN = 700;
-	/** The longest (ms) a slow sync can hold up the reload; the reloaded page syncs again anyway. */
-	const MAX_SYNC_WAIT = 4000;
+	/** The longest (ms) the spinner waits on a slow network; the sync carries on behind it. */
+	const MAX_WAIT = 8000;
 
 	let pull = $state(0);
 	let dragging = $state(false);
@@ -69,9 +68,19 @@
 			dragging = false;
 			pull = THRESHOLD;
 			refreshing = true;
-			const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-			const synced = Promise.race([syncNow().catch(() => {}), wait(MAX_SYNC_WAIT)]);
-			void Promise.all([synced, wait(MIN_SPIN)]).then(() => location.reload());
+			void refresh();
+		};
+
+		const refresh = async () => {
+			const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+			const work = Promise.all([syncNow().catch(() => {}), updated.check().catch(() => false)]);
+			const [[, newVersion]] = await Promise.all([
+				Promise.race([work, wait(MAX_WAIT).then(() => [undefined, false] as const)]),
+				wait(MIN_SPIN)
+			]);
+			if (newVersion || sync.status === 'auth-expired') return location.reload();
+			refreshing = false;
+			pull = 0;
 		};
 
 		addEventListener('touchstart', start, { passive: true });

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, openApp, test } from "./helpers";
+import { expect, openApp, test, uid } from "./helpers";
 
 // The app only adds its own pull-to-refresh in the home-screen app, so pretend to be one.
 test.beforeEach(async ({ page }) => {
@@ -42,13 +42,57 @@ async function mark(page: Page) {
 const marked = (page: Page) =>
   page.evaluate(() => document.body.dataset.marked ?? null);
 
-test("pulling down far enough reloads the app", async ({ page }) => {
+test("pulling down far enough syncs in place, without reloading", async ({
+  page,
+  request,
+}) => {
   await openApp(page);
   await mark(page);
 
-  await Promise.all([page.waitForEvent("load"), pull(page, 220)]);
-  expect(await marked(page)).toBeNull();
-  await expect(page.getByRole("heading", { name: "Workout" })).toBeVisible();
+  const name = `Remote ${uid()}`;
+  const now = Date.now();
+  await request.post("/api/sync", {
+    data: {
+      cursor: 0,
+      changes: {
+        routines: [
+          {
+            id: `r-${uid()}`,
+            updated_at: now,
+            deleted: false,
+            name,
+            split: "",
+            split_name: "",
+          },
+        ],
+      },
+    },
+  });
+
+  await pull(page, 220);
+  await expect(
+    page.getByRole("link", { name: new RegExp(name) }),
+  ).toBeVisible();
+  await expect(page.getByTestId("pull-to-refresh")).toHaveCSS("opacity", "0");
+  expect(await marked(page)).toBe("yes");
+});
+
+test.describe(() => {
+  // Requests a service worker passes on skip page.route, so the fake version would be missed.
+  test.use({ serviceWorkers: "block" });
+
+  test("a pull reloads when a new app version is out", async ({ page }) => {
+    // Not openApp: it waits for the service worker, which is blocked here.
+    await page.goto("/");
+    await mark(page);
+    await page.route("**/_app/version.json", (route) =>
+      route.fulfill({ json: { version: "newer" } }),
+    );
+
+    await Promise.all([page.waitForEvent("load"), pull(page, 220)]);
+    expect(await marked(page)).toBeNull();
+    await expect(page.getByRole("heading", { name: "Workout" })).toBeVisible();
+  });
 });
 
 test("a short pull springs back without reloading", async ({ page }) => {
