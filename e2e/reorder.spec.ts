@@ -1,4 +1,4 @@
-import { addExercise, exerciseMenu, exerciseOrder, expect, newWorkout, test, uid } from './helpers';
+import { addExercise, addSet, exerciseMenu, exerciseOrder, expect, newWorkout, test, uid } from './helpers';
 
 test('reorder exercises and build supersets', async ({ page }) => {
 	const id = uid();
@@ -15,7 +15,8 @@ test('reorder exercises and build supersets', async ({ page }) => {
 	await expect(page.getByText('Superset', { exact: true })).toBeVisible();
 	await exerciseMenu(page, b, 'Move superset up');
 	await expect.poll(() => exerciseOrder(page)).toEqual([c, b, a]);
-	// Rest only after the last exercise of the superset round.
+	// Rest only after the last exercise of the superset round, and not after the final round.
+	for (const n of [c, b]) await addSet(page, n);
 	await expect(page.getByRole('region', { name: c }).getByLabel(/^Rest after/)).toHaveCount(0);
 	await expect(page.getByRole('region', { name: b }).getByLabel(/^Rest after/)).toHaveCount(1);
 

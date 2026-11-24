@@ -108,11 +108,7 @@
 
 {#if workout.current}
 	{@const w = workout.current}
-	<TopBar title="Finish workout" fallback={`/workouts/${id}`}>
-		{#snippet action()}
-			<button class="primary save" onclick={save}>Save</button>
-		{/snippet}
-	</TopBar>
+	<TopBar title="Finish workout" fallback={`/workouts/${id}`} />
 
 	<div class="page-details">
 		<NameInput label="Workout name" value={w.name} onsave={(name) => updateWorkout(id, { name })} />
@@ -151,7 +147,9 @@
 		</p>
 	{/if}
 
+	<!-- Decided after reading the summary, so every choice sits at the end, in thumb reach. -->
 	<div class="end-actions">
+		<button class="primary" onclick={save}>Save workout</button>
 		<button onclick={saveAsRoutine}>Save as routine</button>
 		<ConfirmButton
 			label="Discard workout"
@@ -187,13 +185,6 @@
 {/if}
 
 <style>
-	.save {
-		min-height: 32px;
-		padding: 0 0.95rem;
-		border-radius: 999px;
-		font-size: 0.95rem;
-	}
-
 	.stats {
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);

@@ -46,7 +46,7 @@ test("log a workout, start from last time's values, edit and delete", async ({ p
 	);
 
 	// Saving goes to history; the workout is no longer in progress.
-	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await page.getByRole('button', { name: 'Save workout' }).click();
 	await expect(page).toHaveURL('/profile');
 	const entry = page.getByRole('link', { name: new RegExp(`Push ${id}`) });
 	await expect(entry).not.toContainText('In progress');
@@ -200,7 +200,7 @@ test('a running workout takes over the app until it is finished', async ({ page,
 
 	// Saving with nothing filled in offers to discard or keep logging.
 	await page.getByRole('button', { name: 'Finish', exact: true }).click();
-	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await page.getByRole('button', { name: 'Save workout' }).click();
 	const empty = page.getByRole('dialog', { name: 'Nothing logged yet' });
 	await expect(empty).toBeVisible();
 	await empty.getByRole('button', { name: 'Keep logging' }).click();
@@ -275,7 +275,7 @@ test('only checked-off sets count', async ({ page, request }) => {
 	await expect(page.getByText('Sets', { exact: true }).locator('..')).toContainText('2');
 	await expect(page.getByRole('list', { name: 'Exercises done' })).not.toContainText(dips);
 	await expect(page.getByTestId('unchecked')).toHaveText('2 unchecked sets won\'t count.');
-	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await page.getByRole('button', { name: 'Save workout' }).click();
 	await expect(page).toHaveURL('/profile');
 
 	// Next time starts from what was done, not the skipped plan.

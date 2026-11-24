@@ -33,7 +33,7 @@ test("log a timed exercise such as a dead hang", async ({ page, request }) => {
   await expect(
     page.getByRole("list", { name: "Exercises done" }),
   ).toContainText(`${hang} 2 sets · best 1:10`);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save workout" }).click();
   await expect(page).toHaveURL("/profile");
 
   await expect

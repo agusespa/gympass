@@ -47,7 +47,12 @@
 			<span class="lead">{@render lead()}</span>
 		{/if}
 		<!-- No whitespace around the text, so the timer reads exactly "0:42". -->
-		<span class="title" class:shrink={lead} role={titleLabel ? 'timer' : undefined} aria-label={titleLabel}
+		<span
+			class="title"
+			class:shrink={lead}
+			class:timer={!!titleLabel}
+			role={titleLabel ? 'timer' : undefined}
+			aria-label={titleLabel}
 			>{#if titleLabel && title}<svg class="clock" viewBox="0 0 24 24" aria-hidden="true"
 					><circle cx="12" cy="13.5" r="7.5" /><path
 						d="M12 13.5V10M10 2.5h4M12 2.5V6M18.5 6.5l1.5-1.5"
@@ -132,6 +137,12 @@
 		font-variant-numeric: tabular-nums;
 	}
 
+	/* A running clock is a quiet readout, not a heading. */
+	.title.timer {
+		font-size: 0.95rem;
+		color: var(--muted);
+	}
+
 	/* Just as wide as the clock, leaving the rest of the row to `lead`. */
 	.title.shrink {
 		flex: none;
@@ -146,9 +157,9 @@
 	}
 
 	.clock {
-		width: 20px;
-		height: 20px;
-		margin-right: 0.4rem;
+		width: 16px;
+		height: 16px;
+		margin-right: 0.3rem;
 		fill: none;
 		stroke: var(--accent);
 		stroke-width: 2.2;

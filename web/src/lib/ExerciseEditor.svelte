@@ -532,8 +532,8 @@
 											<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>
 										</button>
 									{/if}
-									<!-- In a superset you only rest after the last exercise of the round. -->
-									{#if !block.superset || ei === block.items.length - 1}
+									<!-- In a superset you only rest after the last exercise of the round; nothing follows the last set. -->
+									{#if si < ex.sets.length - 1 && (!block.superset || ei === block.items.length - 1)}
 										<label class="rest" class:warmup={set.warmup} class:none={set.rest_seconds === 0}>
 											<span class="rest-pill">
 												<svg viewBox="0 0 24 24" aria-hidden="true">

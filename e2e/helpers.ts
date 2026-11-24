@@ -142,6 +142,6 @@ export async function exerciseOrder(page: Page): Promise<string[]> {
 export async function finishWorkout(page: Page) {
 	await page.getByRole('button', { name: 'Finish', exact: true }).click();
 	await expect(page).toHaveURL(/\/finish$/);
-	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await page.getByRole('button', { name: 'Save workout' }).click();
 	await expect(page).toHaveURL('/profile');
 }

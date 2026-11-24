@@ -98,11 +98,11 @@ test('warm-up sets in a routine carry into the workout', async ({ page, request 
 	await ex.getByRole('menuitem', { name: 'Warm-up set' }).click();
 	await expect(ex.getByRole('button', { name: /^Set \d type/ })).toHaveText(['W', '1']);
 
-	// The last set defaults to no rest, the others to 2:00; the warm-up gets a shorter one.
+	// Sets default to 2:00 of rest, the warm-up gets a shorter one; nothing follows the last set.
 	await expect(ex.getByLabel('Rest after set 1')).toHaveValue('120');
-	await expect(ex.getByLabel('Rest after set 2')).toHaveValue('0');
+	await expect(ex.getByLabel('Rest after set 2')).toHaveCount(0);
 	await ex.getByLabel('Rest after set 1').selectOption('60');
-	await expect(ex.locator('.rest-pill')).toHaveText(['1:00', '0:00']);
+	await expect(ex.locator('.rest-pill')).toHaveText(['1:00']);
 
 	// The flag reaches the server.
 	await expect
@@ -124,7 +124,7 @@ test('warm-up sets in a routine carry into the workout', async ({ page, request 
 	await expect(w.getByLabel('Weight set 1')).toHaveValue('');
 	await expect(w.getByLabel('Reps set 1')).toHaveValue('10');
 	await expect(w.getByLabel('Rest after set 1')).toHaveValue('60');
-	await expect(w.getByLabel('Rest after set 2')).toHaveValue('0');
+	await expect(w.getByLabel('Rest after set 2')).toHaveCount(0);
 
 	// Turning it back into a normal set renumbers.
 	await w.getByRole('button', { name: 'Set 1 type: warm-up' }).click();

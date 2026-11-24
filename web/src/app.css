@@ -107,6 +107,11 @@ input:focus {
 	outline-offset: -1px;
 }
 
+/* A hint like "0" reads as a value while you type, so it goes on focus. */
+input:focus::placeholder {
+	color: transparent;
+}
+
 button {
 	border: none;
 	border-radius: 8px;
