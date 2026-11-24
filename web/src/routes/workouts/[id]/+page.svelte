@@ -75,7 +75,9 @@
 		{#snippet action()}
 			{#if running && exercises.current.length > 0}
 				<span class="progress" aria-label="{finished} of {exercises.current.length} exercises done">
-					{finished}/{exercises.current.length}
+					<svg class="done-icon" viewBox="0 0 24 24" aria-hidden="true"
+						><circle cx="12" cy="12" r="8.5" /><path d="M8.5 12.2l2.4 2.4 4.6-4.8" /></svg
+					>{finished}/{exercises.current.length}
 				</span>
 			{/if}
 			{#if running}
@@ -132,12 +134,27 @@
 		margin-top: 0.4rem;
 	}
 
+	/* Styled like the clock beside it: same size, weight and icon. */
 	.progress {
 		align-self: center;
+		display: flex;
+		align-items: center;
 		margin-right: 0.75rem;
 		color: var(--muted);
-		font-weight: 600;
+		font-size: 0.95rem;
+		font-weight: 500;
 		font-variant-numeric: tabular-nums;
+	}
+
+	.done-icon {
+		width: 16px;
+		height: 16px;
+		margin-right: 0.3rem;
+		fill: none;
+		stroke: var(--accent);
+		stroke-width: 2.2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 
 	.finish {
