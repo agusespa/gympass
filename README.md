@@ -1,4 +1,4 @@
-<p align="center"> <img src="web/static/icon-192.png" alt="Gym Tracker Icon" width="128"> </p>
+<p align="center"> <img src="web/static/icons/icon-192-51ddd023e749.png" alt="Gym Tracker Icon" width="128"> </p>
 
 # Gympass
 

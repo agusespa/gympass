@@ -1,6 +1,5 @@
 <script lang="ts">
 	import '../app.css';
-	import favicon from '#lib/assets/favicon.svg';
 	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
@@ -50,7 +49,6 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
 	<title>Gym</title>
 </svelte:head>
 
@@ -85,7 +83,7 @@
 	<nav class="tabbar" style="--tab: {onProfile ? 1 : 0}">
 		<span class="indicator" aria-hidden="true"></span>
 		<a href="/" class:active={!onProfile} aria-current={!onProfile ? 'page' : undefined}>
-			<!-- The app icon's dumbbell (scripts/icons.mjs) scaled down, filled like the icon. -->
+			<!-- The app icon's dumbbell (scripts/icon.svg) scaled down, filled like the icon. -->
 			<svg class="solid" viewBox="1 3.5 26 21.5" aria-hidden="true">
 				<rect x="7.94" y="12.86" width="12.12" height="2.78" rx="0.63" />
 				<rect x="1.5" y="10.72" width="2.4" height="7.07" rx="1.01" />
