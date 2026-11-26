@@ -19,29 +19,29 @@
 	--bar-active: rgba(118, 118, 128, 0.14);
 	--separator: rgba(60, 60, 67, 0.29);
 	--bar-shadow: 0 8px 28px rgba(0, 0, 0, 0.14), 0 1px 3px rgba(0, 0, 0, 0.08);
-	color-scheme: light dark;
+	color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-	:root {
-		--bg: #000000;
-		--surface: #1c1c1e;
-		--text: #ffffff;
-		--muted: #8e8e93;
-		--border: #2c2c2e;
-		--accent: #bef264;
-		--accent-text: #1a2e05;
-		--danger: #ff5c5c;
-		--superset: #a77bff;
-		--superset-2: #5ac8fa;
-		--superset-3: #ff6b9a;
-		--warmup: #ffcc00;
-		--bar: rgba(28, 28, 30, 0.58);
-		--bar-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.16);
-		--bar-active: rgba(0, 0, 0, 0.75);
-		--separator: rgba(84, 84, 88, 0.6);
-		--bar-shadow: 0 8px 28px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.1);
-	}
+/* app.html sets data-theme before the first paint, from the Appearance setting or the system's. */
+:root[data-theme='dark'] {
+	--bg: #000000;
+	--surface: #1c1c1e;
+	--text: #ffffff;
+	--muted: #8e8e93;
+	--border: #2c2c2e;
+	--accent: #bef264;
+	--accent-text: #1a2e05;
+	--danger: #ff5c5c;
+	--superset: #a77bff;
+	--superset-2: #5ac8fa;
+	--superset-3: #ff6b9a;
+	--warmup: #ffcc00;
+	--bar: rgba(28, 28, 30, 0.58);
+	--bar-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.16);
+	--bar-active: rgba(0, 0, 0, 0.75);
+	--separator: rgba(84, 84, 88, 0.6);
+	--bar-shadow: 0 8px 28px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.1);
+	color-scheme: dark;
 }
 
 * {

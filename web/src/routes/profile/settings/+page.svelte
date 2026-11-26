@@ -8,8 +8,20 @@
 	import { live } from '#lib/live.svelte.ts';
 	import { getWeeklyGoal, setWeeklyGoal } from '#lib/repo.ts';
 	import { LAST_SYNCED_KEY, sync, syncNeedsAttention, syncNow, type SyncStatus } from '#lib/sync.svelte.ts';
+	import { getTheme, setTheme, type Theme } from '#lib/theme.ts';
 
 	const goal = live(getWeeklyGoal, 0);
+
+	let theme = $state(getTheme());
+	const themes: { value: Theme; label: string }[] = [
+		{ value: 'system', label: 'System' },
+		{ value: 'light', label: 'Light' },
+		{ value: 'dark', label: 'Dark' }
+	];
+	function pickTheme(value: Theme) {
+		theme = value;
+		setTheme(value);
+	}
 	const lastSynced = live(async () => Number((await db.meta.get(LAST_SYNCED_KEY))?.value ?? 0), 0);
 
 	// Re-renders "x min ago" while the screen is open.
@@ -166,6 +178,15 @@
 	Weeks that fall short show in red on your profile, and the streak counts weeks you hit it.
 </p>
 
+<h2 class="group">Appearance</h2>
+<div class="card segmented" role="radiogroup" aria-label="Appearance">
+	{#each themes as t (t.value)}
+		<button role="radio" aria-checked={theme === t.value} onclick={() => pickTheme(t.value)}>{t.label}</button
+		>
+	{/each}
+</div>
+<p class="muted note">System follows your phone's light or dark mode. This choice stays on this phone.</p>
+
 <h2 class="group">
 	Sync{#if attention}<span class="sync-dot" aria-hidden="true"></span>{/if}
 </h2>
@@ -302,6 +323,29 @@
 
 	.stepper button:disabled {
 		color: var(--muted);
+	}
+
+	.segmented {
+		display: flex;
+		gap: 2px;
+		padding: 2px;
+		margin-bottom: 0.4rem;
+	}
+
+	.segmented button {
+		flex: 1;
+		min-height: 40px;
+		padding: 0;
+		border-radius: calc(var(--radius) - 2px);
+		background: none;
+		color: var(--text);
+		font-weight: 500;
+	}
+
+	.segmented button[aria-checked='true'] {
+		background: var(--accent);
+		color: var(--accent-text);
+		font-weight: 600;
 	}
 
 	.goal {
