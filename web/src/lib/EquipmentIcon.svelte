@@ -6,27 +6,43 @@
 
 <svg viewBox="0 0 24 24" aria-hidden="true">
 	{#if equipment === 'barbell'}
-		<path d="M1.5 12h21M6 6.5v11M9 8.5v7M18 6.5v11M15 8.5v7" />
+		<!-- A long bar with a big and a small plate at each end. -->
+		<path d="M1 12h1.5M7.5 12h9M21.5 12h1.5" />
+		<rect x="2.5" y="8.5" width="2" height="7" rx=".75" />
+		<rect x="5" y="5" width="2.5" height="14" rx="1" />
+		<rect x="16.5" y="5" width="2.5" height="14" rx="1" />
+		<rect x="19.5" y="8.5" width="2" height="7" rx=".75" />
 	{:else if equipment === 'dumbbell'}
-		<rect x="3" y="7.5" width="4.5" height="9" rx="1.5" />
-		<rect x="16.5" y="7.5" width="4.5" height="9" rx="1.5" />
-		<path d="M7.5 12h9" />
+		<!-- Tilted, so it is not mistaken for a short barbell. -->
+		<g transform="rotate(-45 12 12)">
+			<path d="M9 12h6" />
+			<rect x="2.5" y="8.5" width="3" height="7" rx="1" />
+			<rect x="5.5" y="6.5" width="3.5" height="11" rx="1.25" />
+			<rect x="15" y="6.5" width="3.5" height="11" rx="1.25" />
+			<rect x="18.5" y="8.5" width="3" height="7" rx="1" />
+		</g>
 	{:else if equipment === 'machine'}
-		<rect x="6" y="3" width="12" height="18" rx="1.5" />
-		<path d="M6 9.5h12M6 13.5h12M6 17.5h12M12 3v6.5" />
+		<!-- A weight stack between its guide rails, hanging from the cable. -->
+		<path d="M5 21V3h14v18M12 3v4.5" />
+		<rect x="8" y="7.5" width="8" height="3.5" rx="1" />
+		<rect x="8" y="12.5" width="8" height="3.5" rx="1" />
+		<rect x="8" y="17.5" width="8" height="3.5" rx="1" />
 	{:else if equipment === 'plate'}
-		<circle cx="12" cy="12" r="9" />
-		<circle cx="12" cy="12" r="5.5" />
-		<circle cx="12" cy="12" r="1.5" />
+		<!-- A plate with its centre hole and grip slots. -->
+		<circle cx="12" cy="12" r="9.25" />
+		<circle cx="12" cy="12" r="2" />
+		<path d="M9.25 6.75a6 6 0 0 1 5.5 0M14.75 17.25a6 6 0 0 1-5.5 0" />
 	{:else if equipment === 'cable'}
-		<circle cx="7.5" cy="6.5" r="3.5" />
-		<path d="M11 6.5h5v8M12.5 19.5l3.5-5 3.5 5z" />
+		<!-- A mounted pulley with the cable running down to a handle. -->
+		<path d="M8.5 2.5h7M12 2.5v1" />
+		<circle cx="12" cy="6.5" r="3" />
+		<path d="M15 6.5v8.5M15 15l-3.25 5.5h6.5z" />
 	{:else if equipment === 'kettlebell'}
-		<circle cx="12" cy="15" r="6" />
-		<path d="M9 9.8V7a3 3 0 0 1 6 0v2.8" />
+		<path d="M8 20.5a6.5 6.5 0 1 1 8 0z" />
+		<path d="M8.6 9.9V7.5a3.4 3.4 0 0 1 6.8 0v2.4" />
 	{:else}
-		<circle cx="12" cy="4.5" r="2" />
-		<path d="M5 9l7 1.5L19 9M12 10.5V15l-3 6.5M12 15l3 6.5" />
+		<circle cx="12" cy="4" r="2" />
+		<path d="M12 8v7M6.5 12 12 8.5l5.5 3.5M9 21.5l3-6.5 3 6.5" />
 	{/if}
 </svg>
 
