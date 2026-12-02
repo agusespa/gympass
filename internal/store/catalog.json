@@ -1,4 +1,5 @@
 [
+	{"id": "ab-crunch", "name": "Ab Crunch", "measure": "reps", "equipment": "machine"},
 	{"id": "back-extension", "name": "Back Extension", "measure": "reps", "equipment": "bodyweight"},
 	{"id": "barbell-curl", "name": "Barbell Curl", "measure": "reps", "equipment": "barbell"},
 	{"id": "barbell-row", "name": "Barbell Row", "measure": "reps", "equipment": "barbell"},

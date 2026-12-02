@@ -4,7 +4,7 @@
 	import { backOut } from 'svelte/easing';
 	import { fade, scale, slide, type SlideParams } from 'svelte/transition';
 	import { motion } from './motion';
-	import { CATALOG } from './catalog';
+	import { CATALOG, EQUIPMENT_LABEL } from './catalog';
 	import EquipmentIcon from './EquipmentIcon.svelte';
 	import Modal from './Modal.svelte';
 	import type { Progression } from './progression';
@@ -112,10 +112,13 @@
 	let query = $state('');
 	const matches = $derived.by(() => {
 		if (!picking) return [];
-		const q = query.trim().toLowerCase();
-		return CATALOG.filter((c) => c.name.toLowerCase().includes(q)).sort((a, b) =>
-			a.name.localeCompare(b.name)
-		);
+		// Every word typed has to be in the name or the equipment: "machine" lists the
+		// machines, "crunch machine" just the ab crunch.
+		const words = query.trim().toLowerCase().split(/\s+/);
+		return CATALOG.filter((c) => {
+			const text = `${c.name} ${EQUIPMENT_LABEL[c.equipment]}`.toLowerCase();
+			return words.every((w) => text.includes(w));
+		}).sort((a, b) => a.name.localeCompare(b.name));
 	});
 
 	let findInput: HTMLInputElement;
@@ -576,9 +579,10 @@
 		<ul aria-label="Matching exercises">
 			{#each matches as c (c.id)}
 				<li>
-					<button onclick={() => add(c.id)}>
+					<button onclick={() => add(c.id)} aria-label={c.name} aria-describedby="equipment-{c.id}">
 						<EquipmentIcon equipment={c.equipment} />
-						{c.name}
+						<span class="match-name">{c.name}</span>
+						<span class="match-equipment" id="equipment-{c.id}">{EQUIPMENT_LABEL[c.equipment]}</span>
 					</button>
 				</li>
 			{/each}
@@ -1165,6 +1169,18 @@
 		color: var(--text);
 		font-weight: 500;
 		text-align: left;
+	}
+
+	.add-exercise .match-name {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.add-exercise .match-equipment {
+		flex: none;
+		color: var(--muted);
+		font-size: 0.85rem;
+		font-weight: 400;
 	}
 
 	.add-exercise p {

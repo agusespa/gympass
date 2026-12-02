@@ -156,13 +156,21 @@ test('exercises are picked from the catalogue', async ({ page, request }) => {
 	// Tapping the box lists the whole catalogue; tapping elsewhere puts it away.
 	await find.click();
 	await expect(matches.getByRole('button')).toHaveCount(catalog.length);
-	await expect(matches.getByRole('button').first()).toHaveText('Back Extension');
+	// Each match says what equipment it takes.
+	await expect(matches.getByRole('button').first()).toHaveAccessibleName('Ab Crunch');
+	await expect(matches.getByRole('button').first()).toHaveAccessibleDescription('Machine');
 	await page.getByLabel('Workout name').click();
 	await expect(matches).toHaveCount(0);
 
 	// Typing narrows it: any part of the name, in any case.
 	await find.fill('PLANK');
-	await expect(matches.getByRole('button')).toHaveText(['Plank', 'Side Plank']);
+	await expect(matches.locator('.match-name')).toHaveText(['Plank', 'Side Plank']);
+
+	// Or the equipment, and every word typed has to match.
+	await find.fill('crunch');
+	await expect(matches.locator('.match-name')).toHaveText(['Ab Crunch', 'Cable Crunch']);
+	await find.fill('crunch machine');
+	await expect(matches.locator('.match-name')).toHaveText(['Ab Crunch']);
 	await find.fill('zercher');
 	await expect(page.getByText('No exercise with that name.')).toBeVisible();
 	await expect(matches).toHaveCount(0);

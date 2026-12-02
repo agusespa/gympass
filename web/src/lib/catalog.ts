@@ -12,6 +12,17 @@ export interface CatalogExercise {
 	equipment: Equipment;
 }
 
+/** How the exercise picker names each kind of equipment. */
+export const EQUIPMENT_LABEL: Record<Equipment, string> = {
+	barbell: 'Barbell',
+	dumbbell: 'Dumbbell',
+	machine: 'Machine',
+	plate: 'Plate-loaded',
+	cable: 'Cable',
+	kettlebell: 'Kettlebell',
+	bodyweight: 'Bodyweight'
+};
+
 /** Every exercise there is; the server reads the same file. */
 export const CATALOG = entries as CatalogExercise[];
 
