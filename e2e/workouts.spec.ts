@@ -168,7 +168,7 @@ test('exercises are picked from the catalogue', async ({ page, request }) => {
 
 	// Or the equipment, and every word typed has to match.
 	await find.fill('crunch');
-	await expect(matches.locator('.match-name')).toHaveText(['Ab Crunch', 'Cable Crunch']);
+	await expect(matches.locator('.match-name')).toHaveText(['Ab Crunch', 'Cable Crunch', 'Crunch']);
 	await find.fill('crunch machine');
 	await expect(matches.locator('.match-name')).toHaveText(['Ab Crunch']);
 	await find.fill('zercher');

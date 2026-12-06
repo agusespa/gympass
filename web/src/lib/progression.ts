@@ -9,6 +9,7 @@ export const WEIGHT_STEP_KG: Record<Equipment, number> = {
 	plate: 5,
 	cable: 2.5,
 	kettlebell: 2,
+	smith: 2.5,
 	bodyweight: 0
 };
 

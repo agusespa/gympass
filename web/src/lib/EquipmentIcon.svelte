@@ -40,6 +40,11 @@
 	{:else if equipment === 'kettlebell'}
 		<path d="M8 20.5a6.5 6.5 0 1 1 8 0z" />
 		<path d="M8.6 9.9V7.5a3.4 3.4 0 0 1 6.8 0v2.4" />
+	{:else if equipment === 'smith'}
+		<!-- A barbell running in two upright guide rails. -->
+		<path d="M7.5 2.5v19M16.5 2.5v19M5.5 21.5h4M14.5 21.5h4M4.5 10h15" />
+		<rect x="2" y="6.5" width="2.5" height="7" rx="1" />
+		<rect x="19.5" y="6.5" width="2.5" height="7" rx="1" />
 	{:else}
 		<circle cx="12" cy="4" r="2" />
 		<path d="M12 8v7M6.5 12 12 8.5l5.5 3.5M9 21.5l3-6.5 3 6.5" />
