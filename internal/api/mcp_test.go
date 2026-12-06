@@ -81,7 +81,7 @@ func call(t *testing.T, cs *mcp.ClientSession, name string, args any, out any) s
 func TestMCPRoutineFlow(t *testing.T) {
 	srv := newRoutineServer(t)
 	cs := mcpSession(t, srv.URL)
-	if got := toolNames(t, cs); len(got) != 7 || !slices.Contains(got, "update_routine") {
+	if got := toolNames(t, cs); len(got) != 9 || !slices.Contains(got, "update_routine") || !slices.Contains(got, "log_measurement") {
 		t.Fatalf("tools = %v", got)
 	}
 
@@ -128,12 +128,23 @@ func TestMCPRoutineFlow(t *testing.T) {
 		"bad range":       {"list_workouts", map[string]any{"from": "2026-11-10", "to": "2026-11-01"}, "before"},
 		"missing workout": {"get_workout", map[string]any{"id": "nope"}, "no finished workout"},
 		"bad limit":       {"list_routines", map[string]any{"limit": 500}, "limit"},
+		"no measurement":  {"log_measurement", map[string]any{"date": "2026-12-01"}, "at least one"},
+		"bad body fat":    {"log_measurement", map[string]any{"date": "2026-12-01", "body_fat_pct": 150}, "body_fat_pct"},
 		"bad cursor":      {"list_workouts", map[string]any{"from": "2026-11-01", "to": "2026-11-10", "cursor": "x"}, "cursor"},
 	}
 	for name, c := range cases {
 		if msg := call(t, cs, c.tool, c.args, nil); !strings.Contains(msg, c.want) {
 			t.Errorf("%s: error %q, want it to mention %q", name, msg, c.want)
 		}
+	}
+
+	var logged store.Measurement
+	if msg := call(t, cs, "log_measurement", map[string]any{"date": "2026-12-01", "weight_kg": 82.5, "arm_left_cm": 36}, &logged); msg != "" || logged.ID == "" || logged.ArmLeftCm != 36 {
+		t.Fatalf("log_measurement: %q %+v", msg, logged)
+	}
+	var measured measurementList
+	if msg := call(t, cs, "list_measurements", map[string]any{"from": "2026-11-01"}, &measured); msg != "" || len(measured.Measurements) != 1 || measured.Measurements[0].WeightKg != 82.5 {
+		t.Fatalf("list_measurements: %q %+v", msg, measured)
 	}
 
 	var week workoutList

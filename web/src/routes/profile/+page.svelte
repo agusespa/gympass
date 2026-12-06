@@ -1,9 +1,10 @@
 <script lang="ts">
-	import type { Workout } from '#lib/db.ts';
+	import type { Measurement, Workout } from '#lib/db.ts';
 	import { addDays, isoDate, parseIso, today } from '#lib/dates.ts';
 	import { duration, durationLabel, kg, kg1, longDate, plural, setLabel, shortDate } from '#lib/format.ts';
 	import { live } from '#lib/live.svelte.ts';
-	import { getWeeklyGoal, listWorkouts } from '#lib/repo.ts';
+	import { deltaLabel, latest, measureLabel, type MeasureKey } from '#lib/measurements.ts';
+	import { getWeeklyGoal, listMeasurements, listWorkouts } from '#lib/repo.ts';
 	import {
 		behindGoal,
 		exerciseStats,
@@ -21,6 +22,11 @@
 	const workouts = live(listWorkouts, [] as Workout[]);
 	const history = live(loadHistory, { workoutDates: [], performances: [] } as History);
 	const goal = live(getWeeklyGoal, 0);
+	const checkIns = live(listMeasurements, [] as Measurement[]);
+	/** The Body card's measurements, those of them ever logged. */
+	const CARD: MeasureKey[] = ['weight_kg', 'waist_cm'];
+	const body = $derived(latest(checkIns.current).filter((l) => CARD.includes(l.measure.key)));
+	const lastCheckIn = $derived(checkIns.current.at(-1)?.date);
 
 	const todayIso = today();
 	const stats = $derived(summary(history.current, todayIso, goal.current));
@@ -177,6 +183,35 @@
 
 <h2 class="section-title">Weekly workouts</h2>
 <WeeklyChart {weeks} goal={goal.current} />
+
+<h2 class="section-title">Body</h2>
+<a class="card body" href="/profile/body">
+	{#if body.length > 0}
+		<span class="body-stats">
+			{#each body as l (l.measure.key)}
+				<span class="body-stat">
+					<span class="muted">{l.measure.label}</span>
+					<strong>{measureLabel(l.measure, l.value)}</strong>
+					{#if l.delta !== null}<span class="muted delta">{deltaLabel(l.measure, l.delta)}</span>{/if}
+				</span>
+			{/each}
+		</span>
+		{#if lastCheckIn}
+			{@const d = parseIso(lastCheckIn)}
+			<!-- The last check-in's date as a little calendar page. -->
+			<span class="cal" role="img" aria-label="Last check-in {longDate(lastCheckIn)}">
+				<span class="cal-month">{d.toLocaleDateString(undefined, { month: 'short' })}</span>
+				<span class="cal-day">{d.getDate()}</span>
+			</span>
+		{/if}
+	{:else}
+		<span class="row-main">
+			<strong>Log your measurements</strong>
+			<span class="muted">Weight, body fat and circumferences</span>
+		</span>
+	{/if}
+	<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+</a>
 
 <h2 class="section-title">Records</h2>
 {#if history.loaded && records.length === 0}
@@ -370,6 +405,72 @@
 		height: 18px;
 		color: var(--muted);
 		flex: none;
+	}
+
+	.body {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		color: inherit;
+	}
+
+	.body:active {
+		opacity: 0.7;
+	}
+
+	.body-stats {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		gap: 1.25rem;
+	}
+
+	.body-stat {
+		display: flex;
+		flex-direction: column;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+
+	.body-stat .muted {
+		font-size: 0.8rem;
+	}
+
+	.body-stat strong {
+		font-size: 1.15rem;
+		font-weight: 600;
+	}
+
+	/* A quiet calendar page: it says when, without pulling the eye from the numbers. */
+	.cal {
+		display: flex;
+		flex-direction: column;
+		flex: none;
+		width: 2.2rem;
+		overflow: hidden;
+		border-radius: 7px;
+		box-shadow: inset 0 0 0 1px var(--border);
+		text-align: center;
+		line-height: 1;
+	}
+
+	.cal-month {
+		padding: 0.18rem 0 0.14rem;
+		background: var(--border);
+		color: var(--text);
+		opacity: 0.85;
+		font-size: 0.55rem;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+
+	.cal-day {
+		padding: 0.2rem 0 0.25rem;
+		color: var(--text);
+		font-size: 0.95rem;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
 	}
 
 	.calendar {

@@ -32,6 +32,10 @@ const (
 	// maxDurationSeconds bounds a timed set (e.g. a dead hang), 10 hours.
 	maxDurationSeconds = 36000
 	maxWeeklyGoal      = 7
+	// Bounds of a body measurement check-in (web/src/lib/limits.ts).
+	maxBodyWeightKg    = 1000
+	maxBodyFatPct      = 100
+	maxCircumferenceCm = 500
 	// SettingsID is the id of the only settings row.
 	SettingsID = "user"
 )
@@ -107,11 +111,31 @@ var tables = []table{
 		{name: "rep_min", typ: colInt, max: maxReps},
 		{name: "rep_max", typ: colInt, max: maxReps},
 	}, indexes: []string{"routine_exercise_id"}},
+	// Body measurement check-ins: one row per session, any number per date.
+	{name: "measurements", cols: append([]column{{name: "date", typ: colDate}}, measureCols...), indexes: []string{"date"}},
 	// User settings: a single row with id SettingsID. weekly_goal is
 	// workouts per week, 0 for no goal.
 	{name: "settings", cols: []column{
 		{name: "weekly_goal", typ: colInt, max: maxWeeklyGoal},
 	}, id: func(func(string) any) string { return SettingsID }},
+}
+
+// measureCols are a check-in's measurements, in the order of
+// Measurement.values. 0 means not measured.
+var measureCols = []column{
+	{name: "weight_kg", typ: colNum, max: maxBodyWeightKg},
+	{name: "body_fat_pct", typ: colNum, max: maxBodyFatPct},
+	{name: "chest_cm", typ: colNum, max: maxCircumferenceCm},
+	{name: "waist_cm", typ: colNum, max: maxCircumferenceCm},
+	{name: "hips_cm", typ: colNum, max: maxCircumferenceCm},
+	{name: "arm_left_cm", typ: colNum, max: maxCircumferenceCm},
+	{name: "arm_right_cm", typ: colNum, max: maxCircumferenceCm},
+	{name: "forearm_left_cm", typ: colNum, max: maxCircumferenceCm},
+	{name: "forearm_right_cm", typ: colNum, max: maxCircumferenceCm},
+	{name: "thigh_left_cm", typ: colNum, max: maxCircumferenceCm},
+	{name: "thigh_right_cm", typ: colNum, max: maxCircumferenceCm},
+	{name: "calf_left_cm", typ: colNum, max: maxCircumferenceCm},
+	{name: "calf_right_cm", typ: colNum, max: maxCircumferenceCm},
 }
 
 var tableByName = func() map[string]*table {

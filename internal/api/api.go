@@ -1,5 +1,5 @@
-// Package api serves the sync endpoint, the automation API (workouts and
-// routines) and the embedded frontend.
+// Package api serves the sync endpoint, the automation API (workouts,
+// routines and body measurements) and the embedded frontend.
 package api
 
 import (
@@ -44,6 +44,8 @@ func New(s *store.Store, static fs.FS) http.Handler {
 	mux.Handle("GET /api/routines/{id}", getRoutineHandler(s))
 	mux.Handle("POST /api/routines", createRoutineHandler(s))
 	mux.Handle("PUT /api/routines/{id}", replaceRoutineHandler(s))
+	mux.Handle("GET /api/measurements", listMeasurementsHandler(s))
+	mux.Handle("POST /api/measurements", logMeasurementHandler(s))
 	mux.Handle("/mcp", newMCPHandler(s))
 	mux.Handle("GET /metrics", metrics.handler())
 	mux.HandleFunc("GET /api/healthz", func(w http.ResponseWriter, _ *http.Request) {

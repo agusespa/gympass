@@ -13,9 +13,9 @@ import (
 	"github.com/agusespa/gym-tracker/internal/webhook"
 )
 
-const mcpInstructions = `Gym Tracker holds the user's logged workouts and their routines (workout templates).
+const mcpInstructions = `Gym Tracker holds the user's logged workouts, their routines (workout templates) and their body measurement check-ins.
 
-Weights are kilograms. Dates are YYYY-MM-DD in the user's own time zone.
+Weights are kilograms, body measurements centimetres and body fat percent. Dates are YYYY-MM-DD in the user's own time zone.
 
 A routine's exercises are chosen by name from list_exercises; there are no other exercises.
 
@@ -44,6 +44,11 @@ type workoutRangeArgs struct {
 	To     string `json:"to" jsonschema:"last date, YYYY-MM-DD, inclusive; at most 366 days after from"`
 	Limit  int    `json:"limit,omitempty" jsonschema:"most workouts to return, 1 to 200; defaults to 50"`
 	Cursor string `json:"cursor,omitempty" jsonschema:"next_cursor from the previous call, to get the next page"`
+}
+
+type measurementRangeArgs struct {
+	From string `json:"from,omitempty" jsonschema:"first date, YYYY-MM-DD, inclusive; leave out for no lower bound"`
+	To   string `json:"to,omitempty" jsonschema:"last date, YYYY-MM-DD, inclusive; leave out for no upper bound"`
 }
 
 type pageArgs struct {
@@ -170,6 +175,28 @@ func newMCPServer(s *store.Store) *mcp.Server {
 			return nil, saved, fmt.Errorf("no routine with id %q", in.ID)
 		}
 		return nil, saved, toolError("update routine", err)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name:  "list_measurements",
+		Title: "List body measurements",
+		Description: "Body measurement check-ins dated in a range, oldest first: weight, body fat and circumferences. " +
+			"A measurement left out of a check-in was not taken that time.",
+		Annotations: readOnly,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in measurementRangeArgs) (*mcp.CallToolResult, measurementList, error) {
+		list, err := s.Measurements(ctx, in.From, in.To)
+		return nil, measurementList{Measurements: nonNil(list)}, toolError("list measurements", err)
+	})
+
+	mcp.AddTool(server, &mcp.Tool{
+		Name:  "log_measurement",
+		Title: "Log body measurements",
+		Description: "Record body measurements taken on a date. If that date already has a check-in, the given values replace its values " +
+			"and the ones left out stay; otherwise a new check-in is created. Give at least one measurement. Returns the saved check-in.",
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(false), IdempotentHint: true, OpenWorldHint: new(false)},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in measurementInput) (*mcp.CallToolResult, store.Measurement, error) {
+		saved, err := s.LogMeasurement(ctx, in.Date, in.MeasurementValues)
+		return nil, saved, toolError("log measurement", err)
 	})
 	return server
 }

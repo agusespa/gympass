@@ -10,6 +10,7 @@ import {
 	SETTINGS_ID,
 	SYNCED_TABLES,
 	type ExerciseEntry,
+	type Measurement,
 	type Routine,
 	type SetRow,
 	type Settings,
@@ -19,6 +20,7 @@ import {
 import { today } from './dates';
 import { trimName } from './exercise-key';
 import { MAX_DURATION_SECONDS, MAX_REPS, MAX_TEXT_LEN, MAX_WEEKLY_GOAL, MAX_WEIGHT_KG } from './limits';
+import { MEASURES, type MeasureKey } from './measurements';
 import { progression, type Progression } from './progression';
 
 export type Kind = 'workout' | 'routine';
@@ -710,6 +712,67 @@ export function applyProgression(p: Progression) {
 			await patch(db.sets, s.id, { weight_kg: Math.min(MAX_WEIGHT_KG, s.weight_kg), reps: s.reps });
 		}
 	});
+}
+
+// ---------- body measurements ----------
+
+/** Body measurement check-ins, oldest first. */
+export async function listMeasurements(): Promise<Measurement[]> {
+	return live(await db.measurements.orderBy('date').toArray()).sort(
+		(a, b) => a.date.localeCompare(b.date) || a.updated_at - b.updated_at || a.id.localeCompare(b.id)
+	);
+}
+
+export function getMeasurement(id: string): Promise<Measurement | undefined> {
+	return getLive<Measurement>(db.measurements, id);
+}
+
+export type MeasurementValues = Record<MeasureKey, number>;
+
+/** Every measurement clamped to its bounds; missing ones are 0 (not taken). */
+function boundedValues(values: Partial<MeasurementValues>): MeasurementValues {
+	return Object.fromEntries(
+		MEASURES.map((m) => [m.key, clamp(values[m.key] ?? 0, m.max)])
+	) as MeasurementValues;
+}
+
+/**
+ * Save a check-in: replace check-in id's date and values, or add a new one when id is null. When
+ * another check-in already has that date (the latest edited, if several), the values are merged
+ * into it instead, as the API does: those taken replace its values, the rest keep theirs, and
+ * check-in id is deleted. Returns the saved check-in's id.
+ */
+export async function saveMeasurement(
+	id: string | null,
+	date: string,
+	values: Partial<MeasurementValues>
+): Promise<string> {
+	const taken = boundedValues(values);
+	return write(async () => {
+		const [other] = live(await db.measurements.where('date').equals(date).toArray())
+			.filter((m) => m.id !== id)
+			.sort((a, b) => b.updated_at - a.updated_at || b.id.localeCompare(a.id));
+		if (other) {
+			await patch(
+				db.measurements,
+				other.id,
+				Object.fromEntries(MEASURES.map((m) => [m.key, taken[m.key] || other[m.key]]))
+			);
+			if (id) await patch(db.measurements, id, { deleted: true });
+			return other.id;
+		}
+		if (id) {
+			await patch(db.measurements, id, { date, ...taken });
+			return id;
+		}
+		const m = fresh({ date, ...taken });
+		await db.measurements.add(m);
+		return m.id;
+	});
+}
+
+export async function deleteMeasurement(id: string) {
+	await write(() => patch(db.measurements, id, { deleted: true }));
 }
 
 // ---------- settings ----------

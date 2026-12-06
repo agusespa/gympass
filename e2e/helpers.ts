@@ -14,7 +14,7 @@ export const test = base.extend<{ cleanSlate: void }>({
 			const data = await serverData(request);
 			const now = Date.now();
 			const changes: Record<string, Row[]> = {};
-			for (const table of ['workouts', 'workout_exercises', 'routines', 'routine_exercises']) {
+			for (const table of ['workouts', 'workout_exercises', 'routines', 'routine_exercises', 'measurements']) {
 				const rows = (data[table] ?? []).filter((r) => !r.deleted);
 				if (rows.length > 0) {
 					changes[table] = rows.map((r) => ({

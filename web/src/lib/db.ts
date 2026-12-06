@@ -80,6 +80,25 @@ export interface Routine extends Synced {
 	split_name: string;
 }
 
+/** A body measurement check-in. Each measurement is 0 when it was not taken. */
+export interface Measurement extends Synced {
+	/** YYYY-MM-DD */
+	date: string;
+	weight_kg: number;
+	body_fat_pct: number;
+	chest_cm: number;
+	waist_cm: number;
+	hips_cm: number;
+	arm_left_cm: number;
+	arm_right_cm: number;
+	forearm_left_cm: number;
+	forearm_right_cm: number;
+	thigh_left_cm: number;
+	thigh_right_cm: number;
+	calf_left_cm: number;
+	calf_right_cm: number;
+}
+
 /** User settings: one row with id SETTINGS_ID, so every device edits the same row. */
 export interface Settings extends Synced {
 	/** Workouts per week to aim for, 0 for no goal. */
@@ -101,6 +120,7 @@ export const SYNCED_TABLES = [
 	'routines',
 	'routine_exercises',
 	'routine_sets',
+	'measurements',
 	'settings'
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
@@ -112,18 +132,20 @@ export class GymDB extends Dexie {
 	routines!: EntityTable<Routine, 'id'>;
 	routine_exercises!: EntityTable<RoutineExercise, 'id'>;
 	routine_sets!: EntityTable<RoutineSet, 'id'>;
+	measurements!: EntityTable<Measurement, 'id'>;
 	settings!: EntityTable<Settings, 'id'>;
 	meta!: EntityTable<Meta, 'key'>;
 
 	constructor() {
 		super('gym-tracker');
-		this.version(1).stores({
+		this.version(2).stores({
 			workouts: 'id, date, dirty',
 			workout_exercises: 'id, workout_id, exercise_id, dirty',
 			sets: 'id, workout_exercise_id, dirty',
 			routines: 'id, dirty',
 			routine_exercises: 'id, routine_id, exercise_id, dirty',
 			routine_sets: 'id, routine_exercise_id, dirty',
+			measurements: 'id, date, dirty',
 			settings: 'id, dirty',
 			meta: 'key'
 		});

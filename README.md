@@ -7,9 +7,10 @@ A personal, offline-first web app for managing workout gym sessions.
 ### Features
 - **Routines**: Reusable templates with exercises, sets and target reps or rep ranges, each with a split (whole body, upper, lower, push, pull or your own) and a matching icon. Start a workout from one with a single tap; each set starts from the weight and reps of your last session.
 - **Workout logging**: Weight, reps and rest per set. Mark warm-ups, group exercises into supersets and reorder them as you go.
+- **Body measurements**: Log weight, body fat and circumferences (chest, waist, hips, and both arms, forearms, thighs and calves) at each check-in, and see each one's latest value, change and trend.
 - **Running workouts**: A workout stays open with a live timer until you finish or discard it, even if you close the app.
 - **Offline-first and synced**: Your data lives on the phone and syncs to your server, so nothing is lost if you lose or reset the phone.
-- **Integrations**: Optionally send finished workouts to a webhook, or read them (and manage routines) through an API or MCP.
+- **Integrations**: Optionally send finished workouts to a webhook, or read them (and manage routines and body measurements) through an API or MCP.
 
 ## Requirements
 
@@ -144,7 +145,7 @@ Set `WEBHOOK_URL` and the server POSTs each **finished** workout there. Running 
 
 ## API
 
-Lets automations and AI assistants read your workouts (e.g. an n8n schedule building a weekly summary) and manage your routines. Like the app, it has no login of its own and relies on Cloudflare Access (see [Connecting](#connecting)). Requests that change data are refused (`403`) when a browser marks them as coming from another site; scripts, n8n and MCP clients aren't affected.
+Lets automations and AI assistants read your workouts (e.g. an n8n schedule building a weekly summary), manage your routines and read and log body measurements. Like the app, it has no login of its own and relies on Cloudflare Access (see [Connecting](#connecting)). Requests that change data are refused (`403`) when a browser marks them as coming from another site; scripts, n8n and MCP clients aren't affected.
 
 ### Workouts
 
@@ -212,13 +213,26 @@ To change a routine, `GET` it, edit the JSON and `PUT` it back:
 
 `measure` is `reps` or `time`. `equipment` is `barbell`, `dumbbell`, `machine`, `plate`, `cable`, `kettlebell` or `bodyweight`.
 
+### Body measurements
+
+| Endpoint | Does |
+|---|---|
+| `GET /api/measurements?from=YYYY-MM-DD&to=YYYY-MM-DD` | `{"measurements": [...]}`: check-ins dated in the range, oldest first. Both ends are optional and included. |
+| `POST /api/measurements` | Logs measurements taken on `date` and returns the check-in. If that date already has one, the values you send replace its values and the rest stay; otherwise a new check-in is created. |
+
+```json
+{ "id": "…", "date": "2026-12-05", "weight_kg": 82.4, "body_fat_pct": 14.5, "chest_cm": 104, "waist_cm": 81 }
+```
+
+Weight is in kg (up to 1000), body fat in percent (up to 100) and circumferences in cm (up to 500): `chest_cm`, `waist_cm`, `hips_cm`, and `arm_`, `forearm_`, `thigh_` and `calf_` each with `left_cm` and `right_cm`. A measurement that wasn't taken is left out. Send at least one; unknown fields are rejected. Delete check-ins in the app.
+
 ### Paging
 
 List endpoints return at most `limit` items (1–200, default 50). While more remain, the response has a `next_cursor`; pass it back as `cursor` (with the same other parameters) to get the next page. `totals` in the workout list always cover the whole range.
 
 ### MCP
 
-AI assistants can use the same data through the Model Context Protocol at `/mcp` (Streamable HTTP). The tools are `list_workouts`, `get_workout`, `list_exercises`, `list_routines`, `get_routine`, `create_routine` and `update_routine`, with the same rules as the endpoints above.
+AI assistants can use the same data through the Model Context Protocol at `/mcp` (Streamable HTTP). The tools are `list_workouts`, `get_workout`, `list_exercises`, `list_routines`, `get_routine`, `create_routine`, `update_routine`, `list_measurements` and `log_measurement`, with the same rules as the endpoints above.
 
 ### Connecting
 
