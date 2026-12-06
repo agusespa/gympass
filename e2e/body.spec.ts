@@ -15,7 +15,8 @@ test('log, chart and edit body measurements', async ({ page, request }) => {
 
 	await page.getByRole('link', { name: 'Log' }).click();
 	await expect(page).toHaveURL(/\/profile\/body\/new$/);
-	// A new check-in starts empty, hinting at the last values.
+	// A new check-in is today's, so it has no date to pick, and starts empty, hinting at the last values.
+	await expect(page.getByLabel('Check-in date')).toHaveCount(0);
 	await expect(page.getByLabel('Weight (kg)')).toHaveValue('');
 	await expect(page.getByLabel('Weight (kg)')).toHaveAttribute('placeholder', '84');
 	await expect(page.getByLabel('Arm (left) (cm)', { exact: true })).toHaveValue('');
@@ -63,11 +64,13 @@ test('log, chart and edit body measurements', async ({ page, request }) => {
 	await expect(page.getByRole('list', { name: 'Check-ins' }).getByRole('listitem')).toHaveCount(1);
 	await expect(page.getByTestId('latest-weight_kg')).toHaveText('84 kg');
 
-	// A new check-in on a date that already has one is merged into it, as the API does.
+	// Moving a check-in to a date that already has one merges it into that one, as the API does.
 	await page.getByRole('link', { name: 'Log' }).click();
-	await page.getByLabel('Date').fill('2026-01-07');
-	await expect(page.getByText('This date already has a check-in')).toBeVisible();
 	await page.getByLabel('Chest (cm)').fill('100');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await page.getByRole('link', { name: 'Edit today' }).click();
+	await page.getByLabel('Check-in date').fill('2026-01-07');
+	await expect(page.getByText('This date already has a check-in')).toBeVisible();
 	await page.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByTestId('latest-chest_cm')).toHaveText('100 cm');
 	await expect(page.getByRole('list', { name: 'Check-ins' }).getByRole('listitem')).toHaveCount(1);

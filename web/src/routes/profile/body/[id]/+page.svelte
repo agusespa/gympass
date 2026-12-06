@@ -22,7 +22,8 @@
 		new Map(latest(checkIns.current.filter((c) => c.id !== id)).map((l) => [l.measure.key, l.value]))
 	);
 
-	let date = $state(today());
+	/** An existing check-in's date, editable; a new one is always today's. */
+	let date = $state('');
 	let typed = $state<Partial<Record<MeasureKey, string>>>({});
 	/**
 	 * Fill an existing check-in's form once, so a sync mid-edit doesn't overwrite typing. A new one
@@ -46,11 +47,11 @@
 		) as Partial<Record<MeasureKey, number>>
 	);
 	const anything = $derived(Object.values(values).some((v) => v > 0));
-	/** Another check-in on the chosen date, which saving merges into. */
-	const merging = $derived(checkIns.current.some((c) => c.date === date && c.id !== id));
+	/** Another check-in on the date saved to, which saving merges into. */
+	const merging = $derived(checkIns.current.some((c) => c.date === (id ? date : today()) && c.id !== id));
 
 	async function save() {
-		await saveMeasurement(id, date, values);
+		await saveMeasurement(id, id ? date : today(), values);
 		goBack('/profile/body');
 	}
 
@@ -62,7 +63,12 @@
 	const sideLabel = (k: MeasureKey) => (k.includes('_left_') ? 'Left' : k.includes('_right_') ? 'Right' : '');
 </script>
 
-<TopBar title={id ? 'Check-in' : 'New check-in'} fallback="/profile/body" />
+<TopBar title={id ? 'Check-in' : 'New check-in'} fallback="/profile/body">
+	<!-- Like a finished workout's date, under the back button. A new check-in is always today. -->
+	{#if id && existing.current}
+		<input class="date" type="date" aria-label="Check-in date" bind:value={date} max={today()} required />
+	{/if}
+</TopBar>
 
 {#if !id || existing.current}
 	<form
@@ -72,18 +78,12 @@
 			if (anything) save();
 		}}
 	>
-		<label class="card date">
-			<span>Date</span>
-			<input type="date" bind:value={date} max={today()} required />
-		</label>
-
-		<!-- One box; a paired one (left / right) is labelled by its side, under the row's name. -->
-		{#snippet field(key: MeasureKey, paired: boolean)}
+		<!-- One box; a left or right one is labelled by its side, under the row's name. -->
+		{#snippet field(key: MeasureKey)}
 			{@const m = measure(key)}
+			{@const side = sideLabel(key)}
 			<label class="field">
-				<span class:name={!paired} class:side={paired} class:muted={paired}
-					>{(paired && sideLabel(key)) || m.label}</span
-				>
+				<span class:name={!side} class:side class:muted={side}>{side || m.label}</span>
 				<span class="box">
 					<input
 						inputmode="decimal"
@@ -101,12 +101,12 @@
 			{#each FORM_ROWS as row (row.label)}
 				<div class="field-row">
 					{#if row.keys.length === 1}
-						{@render field(row.keys[0], false)}
+						{@render field(row.keys[0])}
 					{:else}
 						<span class="name">{row.label === 'Body' ? '' : row.label}</span>
 						<div class="pair">
 							{#each row.keys as key (key)}
-								{@render field(key, true)}
+								{@render field(key)}
 							{/each}
 						</div>
 					{/if}
@@ -127,7 +127,8 @@
 
 	<!-- Outside the form, so the delete button (and its dialog) can't submit it. -->
 	<div class="end-actions">
-		<button class="primary" type="submit" form="check-in" disabled={!anything || !date}>Save</button>
+		<button class="primary" type="submit" form="check-in" disabled={!anything || (!!id && !date)}>Save</button
+		>
 		{#if id}
 			<ConfirmButton label="Delete check-in" confirmLabel="Delete" onconfirm={remove} />
 		{/if}
@@ -142,15 +143,10 @@
 	}
 
 	.date {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 1rem;
-		font-weight: 500;
-	}
-
-	.date input {
 		width: auto;
+		background: var(--surface);
+		border-color: transparent;
+		margin-top: 0.4rem;
 	}
 
 	.fields {
