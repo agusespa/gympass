@@ -123,9 +123,10 @@
 	});
 
 	let findInput: HTMLInputElement;
-	// The matches open above the add box and push it down: keep it on screen.
+	// The matches open below the add box: bring it up under the top bar, so they
+	// have the room down to the phone's keyboard.
 	$effect(() => {
-		if (matches.length > 0) void tick().then(() => findInput.scrollIntoView({ block: 'end' }));
+		if (picking) void tick().then(() => findInput.scrollIntoView({ block: 'start' }));
 	});
 
 	async function add(exerciseId: string) {
@@ -574,8 +575,18 @@
 	</div>
 {/each}
 
-<!-- The matches sit above the box, where the phone's keyboard does not cover them. -->
-<div class="add-exercise">
+<div class="add-exercise" class:picking>
+	<svg class="plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+	<input
+		aria-label="Find exercise"
+		placeholder="Add exercise"
+		autocomplete="off"
+		bind:value={query}
+		bind:this={findInput}
+		onfocus={() => (picking = true)}
+		onclick={() => (picking = true)}
+		oninput={() => (picking = true)}
+	/>
 	{#if matches.length > 0}
 		<ul aria-label="Matching exercises">
 			{#each matches as c (c.id)}
@@ -591,17 +602,6 @@
 	{:else if picking}
 		<p>No exercise with that name.</p>
 	{/if}
-	<svg class="plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-	<input
-		aria-label="Find exercise"
-		placeholder="Add exercise"
-		autocomplete="off"
-		bind:value={query}
-		bind:this={findInput}
-		onfocus={() => (picking = true)}
-		onclick={() => (picking = true)}
-		oninput={() => (picking = true)}
-	/>
 </div>
 
 <!-- One confirm for every exercise; the menu that asked has closed by the time it shows. -->
@@ -1123,11 +1123,16 @@
 		margin-top: 1.25rem;
 	}
 
-	/* Inside the box at its left; bottom-anchored because the matches list sits above it. */
+	/* Room below the box, so it can scroll up under the top bar even when few exercises match. */
+	.add-exercise.picking {
+		min-height: calc(100dvh - env(safe-area-inset-top) - 5.5rem);
+	}
+
+	/* Inside the box at its left. */
 	.add-exercise .plus {
 		position: absolute;
 		left: 0.9rem;
-		bottom: 14px;
+		top: 14px;
 		width: 20px;
 		height: 20px;
 		color: var(--muted);
@@ -1140,14 +1145,14 @@
 		border-color: transparent;
 		border-radius: 12px;
 		padding: 0 1rem 0 2.6rem;
+		scroll-margin-top: calc(env(safe-area-inset-top) + 5.5rem);
 	}
 
+	/* The page scrolls the list, so a phone's keyboard hides none of it for good. */
 	.add-exercise ul {
-		margin: 0 0 0.5rem;
+		margin: 0.5rem 0 0;
 		padding: 0.25rem;
 		list-style: none;
-		max-height: 40vh;
-		overflow-y: auto;
 		border-radius: 12px;
 		background: var(--surface);
 	}
@@ -1177,7 +1182,7 @@
 	}
 
 	.add-exercise p {
-		margin: 0 0 0.5rem;
+		margin: 0.5rem 0 0;
 		color: var(--muted);
 		font-size: 0.9rem;
 	}
