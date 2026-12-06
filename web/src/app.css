@@ -12,6 +12,8 @@
 	--superset-3: #e0457b;
 	--warmup: #f5a300;
 	--radius: 14px;
+	/* Space between a screen's top bar and its first content. */
+	--below-bar: 1rem;
 	/* See-through glass shared by the tab bar, top bar and toast. */
 	--bar: rgba(255, 255, 255, 0.62);
 	--bar-filter: saturate(200%) blur(28px);

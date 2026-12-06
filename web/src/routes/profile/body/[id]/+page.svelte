@@ -139,7 +139,7 @@
 
 <style>
 	form {
-		margin-top: 1rem;
+		margin-top: var(--below-bar);
 	}
 
 	.date {

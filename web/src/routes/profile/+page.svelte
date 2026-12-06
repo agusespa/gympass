@@ -263,7 +263,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		margin: calc(-1 * (env(safe-area-inset-top) + 1.6rem)) -1rem 0.75rem;
+		margin: calc(-1 * (env(safe-area-inset-top) + 1.6rem)) -1rem var(--below-bar);
 		padding: calc(env(safe-area-inset-top) + 1.6rem) 1rem 0.5rem;
 		background: var(--bar);
 		-webkit-backdrop-filter: var(--bar-filter);

@@ -99,7 +99,7 @@
 		grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
 		grid-auto-flow: column;
 		gap: 0.5rem;
-		margin: 1rem 0 0.75rem;
+		margin: var(--below-bar) 0 0.75rem;
 	}
 
 	.stats div {
