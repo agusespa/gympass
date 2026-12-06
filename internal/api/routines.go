@@ -160,10 +160,7 @@ func routinePage(ctx context.Context, s *store.Store, limit int, cursor string) 
 
 func getRoutineHandler(s *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		routine, ok, err := s.Routine(r.Context(), r.PathValue("id"))
-		if err == nil && !ok {
-			err = store.ErrNotFound
-		}
+		routine, err := s.Routine(r.Context(), r.PathValue("id"))
 		if err != nil {
 			writeError(w, "get routine", err)
 			return

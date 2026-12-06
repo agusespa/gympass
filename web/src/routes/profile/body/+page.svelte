@@ -229,10 +229,7 @@
 		width: 18px;
 		height: 18px;
 		flex: none;
-		fill: none;
 		stroke: var(--muted);
 		stroke-width: 1.8;
-		stroke-linecap: round;
-		stroke-linejoin: round;
 	}
 </style>

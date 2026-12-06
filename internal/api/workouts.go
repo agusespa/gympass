@@ -116,10 +116,7 @@ func workoutAfter(key, after []string) bool {
 func getWorkoutHandler(s *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// Running, discarded and deleted workouts are not part of the read API.
-		snap, ok, err := s.FinishedWorkout(r.Context(), r.PathValue("id"))
-		if err == nil && !ok {
-			err = store.ErrNotFound
-		}
+		snap, err := s.FinishedWorkout(r.Context(), r.PathValue("id"))
 		if err != nil {
 			writeError(w, "get workout", err)
 			return

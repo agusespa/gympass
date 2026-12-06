@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import type { Snippet } from 'svelte';
+	import { goBack } from './navigation.ts';
 
 	/**
 	 * Sticky screen header with a back button; `fallback` is used when there is no history to go back to.
@@ -29,17 +29,12 @@
 		progress?: number;
 		children?: Snippet;
 	} = $props();
-
-	function back() {
-		if (history.length > 1) history.back();
-		else goto(fallback);
-	}
 </script>
 
 <div class="topbar">
 	<div class="row">
 		{#if showBack}
-			<button class="back" aria-label="Back" onclick={back}>
+			<button class="back" aria-label="Back" onclick={() => goBack(fallback)}>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
 			</button>
 		{/if}
@@ -118,11 +113,7 @@
 	.back svg {
 		width: 26px;
 		height: 26px;
-		fill: none;
-		stroke: currentColor;
 		stroke-width: 2.4;
-		stroke-linecap: round;
-		stroke-linejoin: round;
 	}
 
 	/* Keeps the bar the same height when there is no back button. */
@@ -160,11 +151,8 @@
 		width: 16px;
 		height: 16px;
 		margin-right: 0.3rem;
-		fill: none;
 		stroke: var(--accent);
 		stroke-width: 2.2;
-		stroke-linecap: round;
-		stroke-linejoin: round;
 	}
 
 	/* Over the bar's bottom border. */

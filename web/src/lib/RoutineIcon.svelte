@@ -53,12 +53,10 @@
 
 	.figure {
 		fill: currentColor;
+		stroke: none;
 	}
 
 	.dumbbell {
-		fill: none;
-		stroke: currentColor;
 		stroke-width: 2.4;
-		stroke-linecap: round;
 	}
 </style>

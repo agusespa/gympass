@@ -300,11 +300,7 @@
 	.chevron {
 		width: 24px;
 		height: 24px;
-		fill: none;
-		stroke: currentColor;
 		stroke-width: 1.8;
-		stroke-linecap: round;
-		stroke-linejoin: round;
 	}
 
 	/* 2×2 on phones, so a big total like "12,480 kg" still fits. */

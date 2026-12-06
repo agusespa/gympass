@@ -6,33 +6,13 @@
 	import NameInput from '#lib/NameInput.svelte';
 	import TopBar from '#lib/TopBar.svelte';
 	import { elapsed } from '#lib/format.ts';
-	import { live } from '#lib/live.svelte.ts';
-	import {
-		deleteWorkout,
-		getWorkout,
-		loadExercises,
-		saveWorkoutAsRoutine,
-		updateWorkout,
-		type ExerciseView
-	} from '#lib/repo.ts';
-	import type { Workout } from '#lib/db.ts';
+	import { allSetsDone, deleteWorkout, updateWorkout } from '#lib/repo.ts';
+	import { liveWorkout, openAsRoutine } from '#lib/workout.svelte.ts';
 
 	const id = $derived(page.params.id ?? '');
-	const workout = live(
-		() => id,
-		(id) => getWorkout(id),
-		undefined as Workout | undefined
-	);
-
-	const exercises = live(
-		() => id,
-		(id) => loadExercises('workout', id),
-		[] as ExerciseView[]
-	);
+	const { workout, exercises } = liveWorkout(() => id);
 	/** Exercises with every set checked off: the ones the editor folds away. */
-	const finished = $derived(
-		exercises.current.filter((e) => e.sets.length > 0 && e.sets.every((s) => s.done)).length
-	);
+	const finished = $derived(exercises.current.filter(allSetsDone).length);
 
 	/** Share of all sets, warm-ups included, that are checked off. */
 	const setsDone = $derived.by(() => {
@@ -49,11 +29,6 @@
 		const timer = setInterval(() => (now = Date.now()), 1000);
 		return () => clearInterval(timer);
 	});
-
-	async function saveAsRoutine() {
-		const routineId = await saveWorkoutAsRoutine(id);
-		await goto(`/routines/${routineId}`);
-	}
 
 	async function remove() {
 		await deleteWorkout(id);
@@ -117,7 +92,7 @@
 	<!-- A running workout is saved or discarded from the Finish screen. -->
 	{#if !running}
 		<div class="row page-actions">
-			<button onclick={saveAsRoutine}>Save as routine</button>
+			<button onclick={() => openAsRoutine(id)}>Save as routine</button>
 			<span class="spacer"></span>
 			<ConfirmButton label="Delete workout" onconfirm={remove} />
 		</div>
@@ -150,11 +125,8 @@
 		width: 16px;
 		height: 16px;
 		margin-right: 0.3rem;
-		fill: none;
 		stroke: var(--accent);
 		stroke-width: 2.2;
-		stroke-linecap: round;
-		stroke-linejoin: round;
 	}
 
 	.finish {

@@ -5,33 +5,21 @@
 	import Modal from '#lib/Modal.svelte';
 	import NameInput from '#lib/NameInput.svelte';
 	import TopBar from '#lib/TopBar.svelte';
-	import { live } from '#lib/live.svelte.ts';
 	import {
 		deleteWorkout,
 		finishWorkout,
-		getWorkout,
 		loadExercises,
 		resumeWorkout,
-		saveWorkoutAsRoutine,
 		updateWorkout,
 		type ExerciseView,
 		type SetView
 	} from '#lib/repo.ts';
 	import { showToast } from '#lib/toast.svelte.ts';
 	import { plural, setLabel } from '#lib/format.ts';
-	import type { Workout } from '#lib/db.ts';
+	import { liveWorkout, openAsRoutine } from '#lib/workout.svelte.ts';
 
 	const id = $derived(page.params.id ?? '');
-	const workout = live(
-		() => id,
-		(id) => getWorkout(id),
-		undefined as Workout | undefined
-	);
-	const exercises = live(
-		() => id,
-		(id) => loadExercises('workout', id),
-		[] as ExerciseView[]
-	);
+	const { workout, exercises } = liveWorkout(() => id);
 
 	/** A set counts once it is checked off; warm-ups don't count toward the totals. */
 	const logged = (s: SetView) => s.done;
@@ -95,11 +83,6 @@
 		});
 	}
 
-	async function saveAsRoutine() {
-		const routineId = await saveWorkoutAsRoutine(id);
-		await goto(`/routines/${routineId}`);
-	}
-
 	async function discard() {
 		await deleteWorkout(id);
 		await goto('/');
@@ -150,7 +133,7 @@
 	<!-- Decided after reading the summary, so every choice sits at the end, in thumb reach. -->
 	<div class="end-actions">
 		<button class="primary" onclick={save}>Save workout</button>
-		<button onclick={saveAsRoutine}>Save as routine</button>
+		<button onclick={() => openAsRoutine(id)}>Save as routine</button>
 		<ConfirmButton
 			label="Discard workout"
 			confirmLabel="Discard"

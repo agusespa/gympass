@@ -56,7 +56,8 @@ type RoutineSet struct {
 	RepMax int64 `json:"rep_max"`
 }
 
-// ErrNotFound means the routine does not exist or was deleted.
+// ErrNotFound means the record does not exist or was deleted (for a
+// workout: is not finished).
 var ErrNotFound = errors.New("not found")
 
 const (
@@ -99,18 +100,21 @@ ORDER BY name COLLATE NOCASE, id LIMIT ?3`, afterName, afterID, limit+1)
 	return page, more, nil
 }
 
-// Routine returns one live routine, or ok=false.
-func (s *Store) Routine(ctx context.Context, id string) (Routine, bool, error) {
+// Routine returns one live routine, or ErrNotFound.
+func (s *Store) Routine(ctx context.Context, id string) (Routine, error) {
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
-		return Routine{}, false, err
+		return Routine{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
 	cur, err := loadRoutine(ctx, tx, id)
-	if err != nil || cur == nil {
-		return Routine{}, false, err
+	if err != nil {
+		return Routine{}, err
 	}
-	return cur.routine(), true, nil
+	if cur == nil {
+		return Routine{}, ErrNotFound
+	}
+	return cur.routine(), nil
 }
 
 // CreateRoutine stores r as a new routine. Ids in r are ignored; new ones are

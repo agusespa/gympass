@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import ConfirmButton from '#lib/ConfirmButton.svelte';
 	import type { Measurement } from '#lib/db.ts';
 	import { today } from '#lib/dates.ts';
 	import { live } from '#lib/live.svelte.ts';
+	import { goBack } from '#lib/navigation.ts';
 	import { FORM_ROWS, latest, measure, parseMeasure, type MeasureKey } from '#lib/measurements.ts';
 	import { deleteMeasurement, getMeasurement, listMeasurements, saveMeasurement } from '#lib/repo.ts';
 	import TopBar from '#lib/TopBar.svelte';
@@ -49,19 +49,14 @@
 	/** Another check-in on the chosen date, which saving merges into. */
 	const merging = $derived(checkIns.current.some((c) => c.date === date && c.id !== id));
 
-	function leave() {
-		if (history.length > 1) history.back();
-		else goto('/profile/body');
-	}
-
 	async function save() {
 		await saveMeasurement(id, date, values);
-		leave();
+		goBack('/profile/body');
 	}
 
 	async function remove() {
 		if (id) await deleteMeasurement(id);
-		leave();
+		goBack('/profile/body');
 	}
 
 	const sideLabel = (k: MeasureKey) => (k.includes('_left_') ? 'Left' : k.includes('_right_') ? 'Right' : '');
@@ -82,42 +77,36 @@
 			<input type="date" bind:value={date} max={today()} required />
 		</label>
 
+		<!-- One box; a paired one (left / right) is labelled by its side, under the row's name. -->
+		{#snippet field(key: MeasureKey, paired: boolean)}
+			{@const m = measure(key)}
+			<label class="field">
+				<span class:name={!paired} class:side={paired} class:muted={paired}
+					>{(paired && sideLabel(key)) || m.label}</span
+				>
+				<span class="box">
+					<input
+						inputmode="decimal"
+						autocomplete="off"
+						placeholder={last.get(key)?.toString() ?? ''}
+						aria-label="{m.label} ({m.unit})"
+						bind:value={typed[key]}
+					/>
+					<span class="unit muted">{m.unit}</span>
+				</span>
+			</label>
+		{/snippet}
+
 		<div class="card fields">
 			{#each FORM_ROWS as row (row.label)}
 				<div class="field-row">
 					{#if row.keys.length === 1}
-						{@const m = measure(row.keys[0])}
-						<label class="field">
-							<span class="name">{m.label}</span>
-							<span class="box">
-								<input
-									inputmode="decimal"
-									autocomplete="off"
-									placeholder={last.get(m.key)?.toString() ?? ''}
-									aria-label="{m.label} ({m.unit})"
-									bind:value={typed[m.key]}
-								/>
-								<span class="unit muted">{m.unit}</span>
-							</span>
-						</label>
+						{@render field(row.keys[0], false)}
 					{:else}
 						<span class="name">{row.label === 'Body' ? '' : row.label}</span>
 						<div class="pair">
 							{#each row.keys as key (key)}
-								{@const m = measure(key)}
-								<label class="field">
-									<span class="side muted">{sideLabel(key) || m.label}</span>
-									<span class="box">
-										<input
-											inputmode="decimal"
-											autocomplete="off"
-											placeholder={last.get(key)?.toString() ?? ''}
-											aria-label="{m.label} ({m.unit})"
-											bind:value={typed[key]}
-										/>
-										<span class="unit muted">{m.unit}</span>
-									</span>
-								</label>
+								{@render field(key, true)}
 							{/each}
 						</div>
 					{/if}

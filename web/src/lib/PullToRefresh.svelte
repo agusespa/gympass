@@ -162,11 +162,7 @@
 	svg {
 		width: 22px;
 		height: 22px;
-		fill: none;
-		stroke: currentColor;
 		stroke-width: 2.2;
-		stroke-linecap: round;
-		stroke-linejoin: round;
 		transform: rotate(calc(var(--progress) * 270deg));
 	}
 

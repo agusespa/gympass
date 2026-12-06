@@ -98,12 +98,12 @@ func newMCPServer(s *store.Store) *mcp.Server {
 		Description: "One finished workout by id.",
 		Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in idArgs) (*mcp.CallToolResult, *webhook.Workout, error) {
-		snap, ok, err := s.FinishedWorkout(ctx, in.ID)
+		snap, err := s.FinishedWorkout(ctx, in.ID)
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, nil, fmt.Errorf("no finished workout with id %q", in.ID)
+		}
 		if err != nil {
 			return nil, nil, toolError("get workout", err)
-		}
-		if !ok {
-			return nil, nil, fmt.Errorf("no finished workout with id %q", in.ID)
 		}
 		return nil, webhook.FromSnapshot(snap), nil
 	})
@@ -134,14 +134,11 @@ func newMCPServer(s *store.Store) *mcp.Server {
 		Description: "One routine by id, with the exercise and set ids needed to update it.",
 		Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in idArgs) (*mcp.CallToolResult, store.Routine, error) {
-		r, ok, err := s.Routine(ctx, in.ID)
-		if err != nil {
-			return nil, r, toolError("get routine", err)
-		}
-		if !ok {
+		r, err := s.Routine(ctx, in.ID)
+		if errors.Is(err, store.ErrNotFound) {
 			return nil, r, fmt.Errorf("no routine with id %q", in.ID)
 		}
-		return nil, r, nil
+		return nil, r, toolError("get routine", err)
 	})
 
 	mcp.AddTool(server, &mcp.Tool{

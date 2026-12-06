@@ -48,6 +48,15 @@
 	box-sizing: border-box;
 }
 
+/* Line icons. Zero specificity: a component's own rules set size, stroke width and colour. */
+:where(svg[viewBox='0 0 24 24']) {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
 /*
  * In the home-screen app (black-translucent status bar), iOS lays out a page shorter than the screen
  * against a viewport that leaves out the status bar, so fixed bars sit higher than on pages that

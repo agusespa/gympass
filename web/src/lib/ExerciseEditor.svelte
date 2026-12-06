@@ -23,6 +23,7 @@
 	import {
 		addExercise,
 		addSet,
+		allSetsDone,
 		applyProgression,
 		deleteExercise,
 		deleteSet,
@@ -96,7 +97,7 @@
 	}
 
 	function allDone(ex: ExerciseView): boolean {
-		return collapseDone && ex.sets.length > 0 && ex.sets.every((s) => s.done);
+		return collapseDone && allSetsDone(ex);
 	}
 	/** Exercise whose options menu is open; one at a time. */
 	let menuFor = $state<string | null>(null);
@@ -664,14 +665,6 @@
 		color: var(--accent);
 		font-size: 1.3rem;
 		font-weight: 600;
-	}
-
-	svg {
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 2;
-		stroke-linecap: round;
-		stroke-linejoin: round;
 	}
 
 	/* A finished exercise's name: tapping it shows or hides the sets. */

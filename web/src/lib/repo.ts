@@ -15,7 +15,9 @@ import {
 	type SetRow,
 	type Settings,
 	type Synced,
-	type Workout
+	type Workout,
+	type WorkoutExercise,
+	type WorkoutSet
 } from './db';
 import { today } from './dates';
 import { trimName } from './exercise-key';
@@ -222,12 +224,31 @@ export async function listRunningWorkouts(): Promise<Workout[]> {
 	return (await listWorkouts()).filter((w) => w.finished_at == null);
 }
 
-export function getWorkout(id: string): Promise<Workout | undefined> {
-	return getLive<Workout>(db.workouts, id);
+/** A set of a finished workout, with its exercise entry and its workout. */
+export interface FinishedSet {
+	w: Workout;
+	e: WorkoutExercise;
+	s: WorkoutSet;
 }
 
-async function isFinished(workoutId: string): Promise<boolean> {
-	return (await db.workouts.get(workoutId))?.finished_at != null;
+/** The finished workouts and every live set of theirs, checked off or not, in no particular order. */
+export async function loadFinished(): Promise<{ workouts: Workout[]; sets: FinishedSet[] }> {
+	const workouts = live(await db.workouts.toArray()).filter((w) => w.finished_at != null);
+	const byId = new Map(workouts.map((w) => [w.id, w]));
+	const exercises = new Map(
+		live(await db.workout_exercises.toArray())
+			.filter((e) => byId.has(e.workout_id))
+			.map((e) => [e.id, e])
+	);
+	const sets = live(await db.sets.toArray()).flatMap((s) => {
+		const e = exercises.get(s.workout_exercise_id);
+		return e ? [{ w: byId.get(e.workout_id)!, e, s }] : [];
+	});
+	return { workouts, sets };
+}
+
+export function getWorkout(id: string): Promise<Workout | undefined> {
+	return getLive<Workout>(db.workouts, id);
 }
 
 /** A workout row started now. */
@@ -283,8 +304,13 @@ export function getRoutine(id: string): Promise<Routine | undefined> {
 	return getLive<Routine>(db.routines, id);
 }
 
+/** A routine row with no split. */
+function newRoutine(name: string) {
+	return fresh({ name: cleanName(name), split: '' as const, split_name: '' });
+}
+
 export async function createRoutine(name = 'New routine'): Promise<string> {
-	const r = fresh({ name: cleanName(name), split: '' as const, split_name: '' });
+	const r = newRoutine(name);
 	await write(async () => {
 		await db.routines.add(r);
 	});
@@ -354,7 +380,7 @@ async function copyExercises(from: Kind, fromId: string, to: Kind, toId: string)
 export async function saveWorkoutAsRoutine(workoutId: string): Promise<string> {
 	const w = await getWorkout(workoutId);
 	if (!w) throw new Error('workout not found');
-	const r = fresh({ name: w.name, split: '' as const, split_name: '' });
+	const r = newRoutine(w.name);
 	await write(async () => {
 		await db.routines.add(r);
 		await copyExercises('workout', workoutId, 'routine', r.id);
@@ -401,6 +427,11 @@ export async function loadExercises(kind: Kind, parentId: string): Promise<Exerc
 				.map(toSetView)
 		};
 	});
+}
+
+/** Every set of the exercise is checked off (and it has some). */
+export function allSetsDone(ex: ExerciseView): boolean {
+	return ex.sets.length > 0 && ex.sets.every((s) => s.done);
 }
 
 /** Group exercises into blocks: runs of 2+ adjacent exercises with one superset_id. */
@@ -489,12 +520,9 @@ export async function addSet(kind: Kind, exerciseId: string) {
 			const prev = sets.at(-2)?.rest_seconds ?? DEFAULT_REST_SECONDS;
 			await patch(t.sets, last.id, { rest_seconds: prev || DEFAULT_REST_SECONDS });
 		}
-		// A set added to a running workout is still to do; one added to history already happened.
-		let done = false;
-		if (kind === 'workout') {
-			const ex = await db.workout_exercises.get(exerciseId);
-			done = !!ex && (await isFinished(ex.workout_id));
-		}
+		// As in addExercise: done when added to a finished workout.
+		const ex = kind === 'workout' ? await db.workout_exercises.get(exerciseId) : undefined;
+		const done = !!ex && (await getWorkout(ex.workout_id))?.finished_at != null;
 		// Copy the last set's numbers; new sets are working sets (warm-ups are marked from the set menu).
 		await t.sets.add(
 			newSet(

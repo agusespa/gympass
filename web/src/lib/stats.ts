@@ -5,7 +5,7 @@
  */
 import { catalogExercise } from './catalog';
 import { addDays, parseIso, weekStart } from './dates';
-import { db } from './db';
+import { loadFinished } from './repo';
 
 export interface HistorySet {
 	reps: number;
@@ -37,37 +37,29 @@ export interface History {
 }
 
 export async function loadHistory(): Promise<History> {
-	const workouts = (await db.workouts.toArray()).filter((w) => !w.deleted && w.finished_at != null);
-	const byId = new Map(workouts.map((w) => [w.id, w]));
-	const exercises = (await db.workout_exercises.toArray()).filter(
-		(e) => !e.deleted && byId.has(e.workout_id)
-	);
-	const setsByExercise = new Map<string, HistorySet[]>();
-	for (const s of await db.sets.toArray()) {
+	const { workouts, sets } = await loadFinished();
+	const byExercise = new Map<string, Performance>();
+	for (const { w, e, s } of sets) {
 		// A set with no reps or time was not performed, checked or not.
-		const duration_seconds = s.duration_seconds;
-		if (s.deleted || s.warmup || !s.done || (s.reps <= 0 && duration_seconds <= 0)) continue;
-		const list = setsByExercise.get(s.workout_exercise_id) ?? [];
-		list.push({ reps: s.reps, weight_kg: s.weight_kg, duration_seconds });
-		setsByExercise.set(s.workout_exercise_id, list);
-	}
-	const performances: Performance[] = [];
-	for (const e of exercises) {
-		const sets = setsByExercise.get(e.id);
+		if (s.warmup || !s.done || (s.reps <= 0 && s.duration_seconds <= 0)) continue;
 		const exercise = catalogExercise(e.exercise_id);
-		if (!sets?.length || !exercise) continue;
-		const w = byId.get(e.workout_id)!;
-		performances.push({
-			workoutId: w.id,
-			workoutName: w.name,
-			date: w.date,
-			name: exercise.name,
-			key: exercise.id,
-			timed: exercise.measure === 'time',
-			sets
-		});
+		if (!exercise) continue;
+		let p = byExercise.get(e.id);
+		if (!p) {
+			p = {
+				workoutId: w.id,
+				workoutName: w.name,
+				date: w.date,
+				name: exercise.name,
+				key: exercise.id,
+				timed: exercise.measure === 'time',
+				sets: []
+			};
+			byExercise.set(e.id, p);
+		}
+		p.sets.push({ reps: s.reps, weight_kg: s.weight_kg, duration_seconds: s.duration_seconds });
 	}
-	performances.sort((a, b) => a.date.localeCompare(b.date));
+	const performances = [...byExercise.values()].sort((a, b) => a.date.localeCompare(b.date));
 	return { workoutDates: workouts.map((w) => w.date), performances };
 }
 

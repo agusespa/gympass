@@ -93,9 +93,9 @@ func TestReplaceRoutineIncrementWritesOnlyThatSet(t *testing.T) {
 	s, _ := routineStore(t)
 	ctx := context.Background()
 	phoneRoutine(t, s, 1_000_000)
-	r, ok, err := s.Routine(ctx, "r1")
-	if err != nil || !ok {
-		t.Fatal(ok, err)
+	r, err := s.Routine(ctx, "r1")
+	if err != nil {
+		t.Fatal(err)
 	}
 	if got := r.Exercises[0].SupersetID; got == nil || *got != "g1" || *r.Exercises[1].SupersetID != "g1" {
 		t.Fatalf("supersets = %v %v", r.Exercises[0].SupersetID, r.Exercises[1].SupersetID)
@@ -129,7 +129,7 @@ func TestReplaceRoutineReshapes(t *testing.T) {
 	s, _ := routineStore(t)
 	ctx := context.Background()
 	phoneRoutine(t, s, 1_000_000)
-	r, _, _ := s.Routine(ctx, "r1")
+	r, _ := s.Routine(ctx, "r1")
 
 	// Drop fly (ending the superset), move dips first, add a set to bench, add rows.
 	bench, dips := r.Exercises[0], r.Exercises[2]
@@ -169,7 +169,7 @@ func TestReplaceRoutineBeatsPhoneClockAhead(t *testing.T) {
 	s, _ := routineStore(t) // server at 2_000_000
 	ctx := context.Background()
 	phoneRoutine(t, s, 9_000_000)
-	r, _, _ := s.Routine(ctx, "r1")
+	r, _ := s.Routine(ctx, "r1")
 	r.Exercises[0].Sets[0].Reps = 10
 	got, err := s.ReplaceRoutine(ctx, r)
 	if err != nil {
@@ -184,7 +184,7 @@ func TestReplaceRoutineSupersetLabels(t *testing.T) {
 	s, _ := routineStore(t)
 	ctx := context.Background()
 	phoneRoutine(t, s, 1_000_000)
-	r, _, _ := s.Routine(ctx, "r1")
+	r, _ := s.Routine(ctx, "r1")
 	r.Exercises[2].SupersetID = ptr("new")
 	r.Exercises = append(r.Exercises, RoutineExercise{Name: "Lateral Raise", SupersetID: ptr("new")})
 	got, err := s.ReplaceRoutine(ctx, r)
@@ -205,7 +205,7 @@ func TestReplaceRoutineRejects(t *testing.T) {
 		"routines":          {{"id": "r2", "updated_at": int64(1), "deleted": false, "name": "Other", "split": "", "split_name": ""}},
 		"routine_exercises": {{"id": "other-ex", "updated_at": int64(1), "deleted": false, "routine_id": "r2", "exercise_id": "row", "position": 1.0, "superset_id": nil}},
 	})
-	base, _, _ := s.Routine(ctx, "r1")
+	base, _ := s.Routine(ctx, "r1")
 	cursor := cursorNow(t, s)
 
 	cases := map[string]func(r *Routine){
@@ -222,7 +222,7 @@ func TestReplaceRoutineRejects(t *testing.T) {
 		"exercise without set": func(r *Routine) { r.Exercises[0].Sets[0].ID = "d1" },
 	}
 	for name, mutate := range cases {
-		r, _, _ := s.Routine(ctx, "r1")
+		r, _ := s.Routine(ctx, "r1")
 		mutate(&r)
 		var ve *ValidationError
 		if _, err := s.ReplaceRoutine(ctx, r); !errors.As(err, &ve) {
@@ -314,7 +314,7 @@ func TestReplaceRoutineReorderWritesOnlyMovedExercise(t *testing.T) {
 	s, _ := routineStore(t)
 	ctx := context.Background()
 	phoneRoutine(t, s, 1_000_000)
-	r, _, _ := s.Routine(ctx, "r1")
+	r, _ := s.Routine(ctx, "r1")
 	r.Exercises = []RoutineExercise{r.Exercises[2], r.Exercises[0], r.Exercises[1]} // dips first
 	cursor := cursorNow(t, s)
 	got, err := s.ReplaceRoutine(ctx, r)
@@ -334,7 +334,7 @@ func TestReplaceRoutineSplit(t *testing.T) {
 	s, _ := routineStore(t)
 	ctx := context.Background()
 	phoneRoutine(t, s, 1_000_000)
-	r, _, _ := s.Routine(ctx, "r1")
+	r, _ := s.Routine(ctx, "r1")
 	cursor := cursorNow(t, s)
 	r.Split, r.SplitName = "custom", " Arms "
 	got, err := s.ReplaceRoutine(ctx, r)

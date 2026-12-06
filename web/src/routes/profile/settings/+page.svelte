@@ -6,7 +6,7 @@
 	import { db, SYNCED_TABLES } from '#lib/db.ts';
 	import { MAX_WEEKLY_GOAL } from '#lib/limits.ts';
 	import { live } from '#lib/live.svelte.ts';
-	import { getWeeklyGoal, setWeeklyGoal } from '#lib/repo.ts';
+	import { getWeeklyGoal, loadFinished, setWeeklyGoal } from '#lib/repo.ts';
 	import { LAST_SYNCED_KEY, sync, syncNeedsAttention, syncNow, type SyncStatus } from '#lib/sync.svelte.ts';
 	import { getTheme, setTheme, type Theme } from '#lib/theme.ts';
 
@@ -98,28 +98,13 @@
 
 	/** One row per set of every finished workout, oldest first. */
 	async function exportCsv() {
-		const workouts = new Map(
-			(await db.workouts.toArray()).filter((w) => !w.deleted && w.finished_at != null).map((w) => [w.id, w])
+		const rows = (await loadFinished()).sets.sort(
+			(a, b) =>
+				a.w.date.localeCompare(b.w.date) ||
+				a.w.started_at - b.w.started_at ||
+				a.e.position - b.e.position ||
+				a.s.position - b.s.position
 		);
-		const exercises = new Map(
-			(await db.workout_exercises.toArray())
-				.filter((e) => !e.deleted && workouts.has(e.workout_id))
-				.map((e) => [e.id, e])
-		);
-		const rows = (await db.sets.toArray())
-			.filter((s) => !s.deleted && exercises.has(s.workout_exercise_id))
-			.map((s) => {
-				const e = exercises.get(s.workout_exercise_id)!;
-				const w = workouts.get(e.workout_id)!;
-				return { w, e, s };
-			})
-			.sort(
-				(a, b) =>
-					a.w.date.localeCompare(b.w.date) ||
-					a.w.started_at - b.w.started_at ||
-					a.e.position - b.e.position ||
-					a.s.position - b.s.position
-			);
 		const header = [
 			'date',
 			'workout',

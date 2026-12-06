@@ -51,10 +51,6 @@
 		width: 22px;
 		height: 22px;
 		flex: none;
-		fill: none;
-		stroke: currentColor;
 		stroke-width: 1.75;
-		stroke-linecap: round;
-		stroke-linejoin: round;
 	}
 </style>

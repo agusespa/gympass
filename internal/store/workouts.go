@@ -86,13 +86,16 @@ ORDER BY e.position, e.id, s.position, s.id`, id)
 	return w, true, rs.Err()
 }
 
-// FinishedWorkout returns a finished, not deleted workout, or ok=false.
-func (s *Store) FinishedWorkout(ctx context.Context, id string) (WorkoutSnapshot, bool, error) {
+// FinishedWorkout returns a finished, not deleted workout, or ErrNotFound.
+func (s *Store) FinishedWorkout(ctx context.Context, id string) (WorkoutSnapshot, error) {
 	w, ok, err := s.Workout(ctx, id)
-	if err != nil || !ok || w.Deleted || w.FinishedAt == nil {
-		return WorkoutSnapshot{}, false, err
+	if err != nil {
+		return WorkoutSnapshot{}, err
 	}
-	return w, true, nil
+	if !ok || w.Deleted || w.FinishedAt == nil {
+		return WorkoutSnapshot{}, ErrNotFound
+	}
+	return w, nil
 }
 
 // FinishedWorkouts returns the finished, not deleted workouts whose date is
