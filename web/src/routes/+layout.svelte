@@ -8,7 +8,7 @@
 	import { installErrorToasts } from '#lib/errors.ts';
 	import PullToRefresh from '#lib/PullToRefresh.svelte';
 	import { startSync, syncNeedsAttention } from '#lib/sync.svelte.ts';
-	import { runToastAction, toast } from '#lib/toast.svelte.ts';
+	import { dismissToast, runToastAction, toast } from '#lib/toast.svelte.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -73,6 +73,11 @@
 		<span>{t.message}</span>
 		{#if t.action}
 			<button onclick={runToastAction}>{t.action.label}</button>
+		{/if}
+		{#if t.sticky}
+			<button class="close" aria-label="Close" onclick={dismissToast}>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+			</button>
 		{/if}
 	</div>
 {/if}
@@ -165,6 +170,20 @@
 		background: transparent;
 		color: var(--accent);
 		font-weight: 600;
+	}
+
+	.toast .close {
+		display: grid;
+		place-items: center;
+		min-width: 44px;
+		padding: 0;
+		color: var(--muted);
+	}
+
+	.toast .close svg {
+		width: 20px;
+		height: 20px;
+		stroke-width: 2.2;
 	}
 
 	/* Floating pill tab bar, centered above the home indicator. */

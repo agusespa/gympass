@@ -137,6 +137,56 @@ func TestOutboxRetryAndSkip(t *testing.T) {
 	}
 }
 
+func TestOutboxFailAndRetry(t *testing.T) {
+	s, clock := outboxStore(t)
+	ctx := context.Background()
+	failed := func() []FailedWebhook {
+		t.Helper()
+		f, err := s.FailedWebhooks(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	mustSync(t, s, map[string][]Row{"workouts": {finishedWorkout("w1", 100)}})
+	clock.advance(30 * time.Second)
+	if err := s.FailWebhook(ctx, due(t, s)[0], "status 500"); err != nil {
+		t.Fatal(err)
+	}
+	clock.advance(time.Hour)
+	if got := due(t, s); len(got) != 0 {
+		t.Fatalf("failed send still due: %v", got)
+	}
+	f := failed()
+	if len(f) != 1 || f[0].WorkoutID != "w1" || f[0].Name != "Push" || f[0].Error != "status 500" || f[0].FailedAt != clock.t.Add(-time.Hour).UnixMilli() {
+		t.Fatalf("failed = %+v", f)
+	}
+
+	// Retrying queues it now with fresh attempts.
+	if n, err := s.RetryFailedWebhooks(ctx); err != nil || n != 1 {
+		t.Fatalf("retried %d, err %v", n, err)
+	}
+	if got := due(t, s); len(got) != 1 || got[0].Attempts != 0 {
+		t.Fatalf("due after retry = %v", got)
+	}
+	if f := failed(); len(f) != 0 {
+		t.Fatalf("still failed: %+v", f)
+	}
+
+	// Editing the workout after a failure also sends it again.
+	if err := s.FailWebhook(ctx, due(t, s)[0], "status 500"); err != nil {
+		t.Fatal(err)
+	}
+	mustSync(t, s, map[string][]Row{"workouts": {finishedWorkout("w1", 200)}})
+	if f := failed(); len(f) != 0 {
+		t.Fatalf("edit kept the failure: %+v", f)
+	}
+	clock.advance(30 * time.Second)
+	if got := due(t, s); len(got) != 1 {
+		t.Fatalf("edit not scheduled: %v", got)
+	}
+}
+
 func TestOutboxDisabledByDefault(t *testing.T) {
 	s := openTest(t)
 	mustSync(t, s, map[string][]Row{"workouts": {finishedWorkout("w1", 100)}})

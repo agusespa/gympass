@@ -20,11 +20,13 @@ const maxBody = 10 << 20
 
 // syncBody is both the request and the response of POST /api/sync. Rejected
 // is only in responses: rows that were not stored, with the reason. The
-// other rows of the request are stored.
+// other rows of the request are stored. WebhookFailures, also only in
+// responses, are the workouts the webhook gave up sending.
 type syncBody struct {
-	Cursor   int64                  `json:"cursor"`
-	Changes  map[string][]store.Row `json:"changes"`
-	Rejected []store.Rejection      `json:"rejected,omitempty"`
+	Cursor          int64                  `json:"cursor"`
+	Changes         map[string][]store.Row `json:"changes"`
+	Rejected        []store.Rejection      `json:"rejected,omitempty"`
+	WebhookFailures []store.FailedWebhook  `json:"webhook_failures,omitempty"`
 }
 
 // New returns the HTTP handler. static is the built frontend (may be empty).
@@ -37,6 +39,7 @@ func New(s *store.Store, static fs.FS) http.Handler {
 	mux := http.NewServeMux()
 	metrics := newSyncMetrics()
 	mux.Handle("POST /api/sync", metrics.instrument(syncHandler(s, metrics)))
+	mux.Handle("POST /api/webhook/retry", retryWebhooksHandler(s))
 	mux.Handle("GET /api/workouts", listWorkoutsHandler(s))
 	mux.Handle("GET /api/workouts/{id}", getWorkoutHandler(s))
 	mux.Handle("GET /api/exercises", listExercisesHandler())
@@ -94,7 +97,24 @@ func syncHandler(s *store.Store, metrics *syncMetrics) http.HandlerFunc {
 			metrics.rejected.Add(float64(len(rejected)))
 			log.Printf("sync: rejected %d rows, first %s %q: %s", len(rejected), rejected[0].Table, rejected[0].ID, rejected[0].Error)
 		}
-		writeJSON(w, http.StatusOK, syncBody{Cursor: cursor, Changes: changes, Rejected: rejected})
+		failures, err := s.FailedWebhooks(r.Context())
+		if err != nil {
+			writeError(w, "sync", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, syncBody{Cursor: cursor, Changes: changes, Rejected: rejected, WebhookFailures: failures})
+	}
+}
+
+// retryWebhooksHandler queues every workout the webhook gave up on to be sent again.
+func retryWebhooksHandler(s *store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		n, err := s.RetryFailedWebhooks(r.Context())
+		if err != nil {
+			writeError(w, "webhook retry", err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]int64{"retried": n})
 	}
 }
 

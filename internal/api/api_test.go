@@ -15,6 +15,12 @@ import (
 
 func newServer(t *testing.T) *httptest.Server {
 	t.Helper()
+	srv, _ := newServerStore(t)
+	return srv
+}
+
+func newServerStore(t *testing.T) (*httptest.Server, *store.Store) {
+	t.Helper()
 	s, err := store.Open(filepath.Join(t.TempDir(), "api.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -27,7 +33,7 @@ func newServer(t *testing.T) *httptest.Server {
 	}
 	srv := httptest.NewServer(New(s, static))
 	t.Cleanup(srv.Close)
-	return srv
+	return srv, s
 }
 
 func post(t *testing.T, url, body string) (*http.Response, map[string]any) {
@@ -83,6 +89,44 @@ func TestSyncReportsRejectedRows(t *testing.T) {
 	}
 	if ws := out["changes"].(map[string]any)["workouts"].([]any); len(ws) != 1 {
 		t.Fatalf("workouts %v", ws)
+	}
+}
+
+func TestSyncReportsWebhookFailures(t *testing.T) {
+	srv, s := newServerStore(t)
+	s.EnableWebhookOutbox(0)
+	ctx := t.Context()
+	body := `{"cursor":0,"changes":{"workouts":[{"id":"w1","updated_at":1,"deleted":false,"name":"Push","date":"2026-11-14","started_at":1,"finished_at":2}]}}`
+	if res, out := post(t, srv.URL+"/api/sync", body); res.StatusCode != http.StatusOK || out["webhook_failures"] != nil {
+		t.Fatalf("status %d: %v", res.StatusCode, out)
+	}
+	due, err := s.DueWebhooks(ctx, 10)
+	if err != nil || len(due) != 1 {
+		t.Fatalf("due=%v err=%v", due, err)
+	}
+	if err := s.FailWebhook(ctx, due[0], "status 500: boom"); err != nil {
+		t.Fatal(err)
+	}
+
+	_, out := post(t, srv.URL+"/api/sync", `{"cursor":1}`)
+	fails, _ := out["webhook_failures"].([]any)
+	if len(fails) != 1 {
+		t.Fatalf("webhook_failures %v", out["webhook_failures"])
+	}
+	f := fails[0].(map[string]any)
+	if f["workout_id"] != "w1" || f["name"] != "Push" || f["error"] != "status 500: boom" || f["failed_at"] == nil {
+		t.Fatalf("failure %v", f)
+	}
+
+	res, out := post(t, srv.URL+"/api/webhook/retry", ``)
+	if res.StatusCode != http.StatusOK || out["retried"] != float64(1) {
+		t.Fatalf("retry: status %d %v", res.StatusCode, out)
+	}
+	if due, _ := s.DueWebhooks(ctx, 10); len(due) != 1 {
+		t.Fatalf("not queued again: %v", due)
+	}
+	if _, out := post(t, srv.URL+"/api/sync", `{"cursor":1}`); out["webhook_failures"] != nil {
+		t.Fatalf("still reported: %v", out["webhook_failures"])
 	}
 }
 

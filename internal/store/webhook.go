@@ -10,7 +10,9 @@ import (
 // The webhook outbox holds one row per finished workout that has to be sent
 // (again). Sync schedules a send each time a finished workout, or one of its
 // exercises or sets, changes; the delay groups a burst of edits into one send.
-// due_at is NULL once the latest version has been delivered.
+// due_at is NULL once the latest version has been delivered, or once the
+// sender gave up on it: then failed_at and error say when and why, until the
+// workout changes again or RetryFailedWebhooks queues it anew.
 
 // EnableWebhookOutbox makes Sync schedule a webhook send delay after a
 // finished workout changes. Call it before serving requests.
@@ -58,7 +60,7 @@ func (s *Store) scheduleWebhooks(ctx context.Context, tx *sql.Tx, written map[*t
 		// so its deletion is scheduled too; a discarded running one never is.
 		_, err := tx.ExecContext(ctx, `INSERT INTO webhook_outbox (workout_id, due_at)
 SELECT id, ? FROM workouts WHERE id = ? AND finished_at IS NOT NULL
-ON CONFLICT(workout_id) DO UPDATE SET due_at = excluded.due_at, attempts = 0`, due, id)
+ON CONFLICT(workout_id) DO UPDATE SET due_at = excluded.due_at, attempts = 0, failed_at = NULL, error = ''`, due, id)
 		if err != nil {
 			return err
 		}
@@ -113,4 +115,52 @@ func (s *Store) RetryWebhook(ctx context.Context, p PendingWebhook, after time.D
 		"UPDATE webhook_outbox SET due_at = ?, attempts = attempts + 1 WHERE workout_id = ? AND due_at = ?",
 		s.nowMs()+after.Milliseconds(), p.WorkoutID, p.DueAt)
 	return err
+}
+
+// FailWebhook gives up on a send after its last attempt failed with errMsg.
+func (s *Store) FailWebhook(ctx context.Context, p PendingWebhook, errMsg string) error {
+	_, err := s.db.ExecContext(ctx,
+		"UPDATE webhook_outbox SET due_at = NULL, attempts = attempts + 1, failed_at = ?, error = ? WHERE workout_id = ? AND due_at = ?",
+		s.nowMs(), errMsg, p.WorkoutID, p.DueAt)
+	return err
+}
+
+// FailedWebhook is a workout whose send was given up on.
+type FailedWebhook struct {
+	WorkoutID string `json:"workout_id"`
+	Name      string `json:"name"`
+	FailedAt  int64  `json:"failed_at"` // ms
+	Error     string `json:"error"`
+}
+
+// FailedWebhooks lists the sends given up on, oldest first.
+func (s *Store) FailedWebhooks(ctx context.Context) ([]FailedWebhook, error) {
+	rs, err := s.db.QueryContext(ctx, `SELECT o.workout_id, COALESCE(w.name, ''), o.failed_at, o.error
+FROM webhook_outbox o LEFT JOIN workouts w ON w.id = o.workout_id
+WHERE o.failed_at IS NOT NULL ORDER BY o.failed_at, o.workout_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rs.Close() }()
+	var out []FailedWebhook
+	for rs.Next() {
+		var f FailedWebhook
+		if err := rs.Scan(&f.WorkoutID, &f.Name, &f.FailedAt, &f.Error); err != nil {
+			return nil, err
+		}
+		out = append(out, f)
+	}
+	return out, rs.Err()
+}
+
+// RetryFailedWebhooks queues every send given up on to go out now, and
+// returns how many it queued.
+func (s *Store) RetryFailedWebhooks(ctx context.Context) (int64, error) {
+	res, err := s.db.ExecContext(ctx,
+		"UPDATE webhook_outbox SET due_at = ?, attempts = 0, failed_at = NULL, error = '' WHERE failed_at IS NOT NULL",
+		s.nowMs())
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }

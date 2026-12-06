@@ -7,6 +7,7 @@
 import { liveQuery } from 'dexie';
 import { db, SYNCED_TABLES, type Synced, type SyncedTable } from './db';
 import { onLocalChange } from './repo';
+import { reportWebhookFailures, type WebhookFailure } from './webhook';
 
 export type SyncStatus = 'idle' | 'syncing' | 'offline' | 'auth-expired' | 'error';
 
@@ -123,12 +124,18 @@ async function syncOnce(): Promise<void> {
 		console.error('sync failed', res.status, await res.text().catch(() => ''));
 		return;
 	}
-	const body = (await res.json()) as { cursor: number; changes: Changes; rejected?: Rejection[] };
+	const body = (await res.json()) as {
+		cursor: number;
+		changes: Changes;
+		rejected?: Rejection[];
+		webhook_failures?: WebhookFailure[];
+	};
 	const rejected = body.rejected ?? [];
 	if (rejected.length > 0) console.warn('sync: server refused rows', rejected);
 	await apply(changes, body.changes ?? {}, rejected, body.cursor);
 	sync.rejected = rejected.length;
 	sync.status = 'idle';
+	await reportWebhookFailures(body.webhook_failures ?? []);
 }
 
 let running: Promise<void> | null = null;

@@ -158,8 +158,28 @@ func TestFailedSendIsRetried(t *testing.T) {
 	}
 }
 
+func TestGivesUpAfterMaxAttempts(t *testing.T) {
+	s, sender, rec := setup(t)
+	rec.status = http.StatusBadGateway
+	ctx := context.Background()
+	syncRows(t, s, map[string][]store.Row{"workouts": {workout(1, int64(1), false)}})
+	due, err := s.DueWebhooks(ctx, 10)
+	if err != nil || len(due) != 1 {
+		t.Fatalf("due=%v err=%v", due, err)
+	}
+	p := due[0]
+	p.Attempts = maxAttempts - 1 // this is the last try
+	if err := sender.deliver(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	failed, err := s.FailedWebhooks(ctx)
+	if err != nil || len(failed) != 1 || failed[0].WorkoutID != "w1" || failed[0].Error != "502 Bad Gateway" {
+		t.Fatalf("failed=%+v err=%v", failed, err)
+	}
+}
+
 func TestBackoff(t *testing.T) {
-	for attempts, want := range map[int]time.Duration{0: 30 * time.Second, 1: time.Minute, 3: 4 * time.Minute, 20: time.Hour} {
+	for attempts, want := range map[int]time.Duration{0: 30 * time.Second, 1: time.Minute, 3: 4 * time.Minute, maxAttempts - 2: 8 * time.Minute} {
 		if got := backoff(attempts); got != want {
 			t.Errorf("backoff(%d) = %s, want %s", attempts, got, want)
 		}

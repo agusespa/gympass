@@ -157,12 +157,15 @@ func createSchema(tx *sql.Tx) error {
 		"CREATE TABLE sync_state (id INTEGER PRIMARY KEY CHECK (id = 1), seq INTEGER NOT NULL)",
 		"INSERT INTO sync_state VALUES (1, 0)",
 		// One row per finished workout whose webhook has to be sent (again);
-		// due_at is NULL once the latest version has been delivered.
+		// due_at is NULL once the latest version has been delivered or the
+		// sender gave up, which sets failed_at and error.
 		`CREATE TABLE webhook_outbox (
   workout_id TEXT PRIMARY KEY,
   due_at INTEGER,
   attempts INTEGER NOT NULL DEFAULT 0,
-  sent INTEGER NOT NULL DEFAULT 0
+  sent INTEGER NOT NULL DEFAULT 0,
+  failed_at INTEGER,
+  error TEXT NOT NULL DEFAULT ''
 )`,
 		"CREATE INDEX webhook_outbox_due_at ON webhook_outbox(due_at)",
 	}

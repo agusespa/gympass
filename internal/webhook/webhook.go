@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -25,7 +26,9 @@ const (
 
 	batchSize  = 20
 	minBackoff = 30 * time.Second
-	maxBackoff = time.Hour
+	// maxAttempts sends, waiting 30 s, 1, 2, 4 and 8 min between them: the
+	// sender gives up about 15 minutes after the first try and the app shows it.
+	maxAttempts = 6
 )
 
 type Sender struct {
@@ -116,8 +119,8 @@ func (s *Sender) Flush(ctx context.Context) error {
 	}
 }
 
-// deliver sends one workout. Delivery failures are rescheduled and logged;
-// only store errors are returned.
+// deliver sends one workout. Delivery failures are logged and rescheduled,
+// or recorded as failed after maxAttempts; only store errors are returned.
 func (s *Sender) deliver(ctx context.Context, p store.PendingWebhook) error {
 	w, ok, err := s.Store.Workout(ctx, p.WorkoutID)
 	if err != nil {
@@ -128,6 +131,10 @@ func (s *Sender) deliver(ctx context.Context, p store.PendingWebhook) error {
 		return s.Store.SkipWebhook(ctx, p)
 	}
 	if err := s.post(ctx, payload); err != nil {
+		if p.Attempts+1 >= maxAttempts {
+			log.Printf("webhook: %s %s failed (attempt %d), giving up: %v", payload.Event, p.WorkoutID, p.Attempts+1, err)
+			return s.Store.FailWebhook(ctx, p, err.Error())
+		}
 		wait := backoff(p.Attempts)
 		log.Printf("webhook: %s %s failed (attempt %d), retrying in %s: %v", payload.Event, p.WorkoutID, p.Attempts+1, wait, err)
 		return s.Store.RetryWebhook(ctx, p, wait)
@@ -210,17 +217,16 @@ func (s *Sender) post(ctx context.Context, p Payload) error {
 	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode < 200 || res.StatusCode > 299 {
 		msg, _ := io.ReadAll(io.LimitReader(res.Body, 512))
-		return fmt.Errorf("status %d: %s", res.StatusCode, bytes.TrimSpace(msg))
+		if msg = bytes.TrimSpace(msg); len(msg) > 0 {
+			return fmt.Errorf("%s: %s", res.Status, msg)
+		}
+		return errors.New(res.Status)
 	}
 	_, _ = io.Copy(io.Discard, res.Body)
 	return nil
 }
 
-// backoff doubles from minBackoff up to maxBackoff.
+// backoff is the wait after a failed attempt, doubling from minBackoff.
 func backoff(attempts int) time.Duration {
-	d := minBackoff
-	for i := 0; i < attempts && d < maxBackoff; i++ {
-		d *= 2
-	}
-	return min(d, maxBackoff)
+	return minBackoff << attempts
 }

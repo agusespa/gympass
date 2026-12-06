@@ -124,7 +124,7 @@ sum(rate(gym_tracker_sync_requests_total{code="500"}[5m])) > 0
 
 Set `WEBHOOK_URL` and the server POSTs each **finished** workout there. Running and discarded workouts are never sent.
 
-- Pending sends survive restarts. Failed sends are retried with backoff (30 s doubling up to 1 h).
+- Pending sends survive restarts. A failed send is retried 5 times, waiting 30 s, 1, 2, 4 and 8 min. If the last try fails too, the server gives up. The app then shows a toast with the error and a **Retry** button, which queues every send the server gave up on (`POST /api/webhook/retry`). Editing the workout also sends it again.
 - Editing a finished workout sends the whole workout again. Deleting one that was already delivered sends `workout.deleted`. Upsert on `workout.id` in the receiver.
 
 ```json
