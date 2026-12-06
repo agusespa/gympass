@@ -35,6 +35,7 @@
 		toBlocks,
 		unlink,
 		updateSet,
+		updateWorkoutSet,
 		type Block,
 		type ExerciseView,
 		type Kind,
@@ -450,7 +451,7 @@
 											placeholder="0"
 											value={set.weight_kg ? kg(set.weight_kg) : ''}
 											onchange={(e) =>
-												updateSet(kind, set.id, { weight_kg: parseWeight(e.currentTarget.value) })}
+												updateWorkoutSet(set.id, { weight_kg: parseWeight(e.currentTarget.value) })}
 										/>
 									{/if}
 									{#if ex.timed}
@@ -464,7 +465,8 @@
 											onchange={(e) => {
 												const duration_seconds = parseDuration(e.currentTarget.value);
 												e.currentTarget.value = duration_seconds ? durationLabel(duration_seconds) : '';
-												updateSet(kind, set.id, { duration_seconds });
+												if (checkable) updateWorkoutSet(set.id, { duration_seconds });
+												else updateSet(kind, set.id, { duration_seconds });
 											}}
 										/>
 									{:else if checkable}
@@ -477,7 +479,7 @@
 												aria-label="Reps set {si + 1}"
 												placeholder={set.rep_max > 0 ? repRange(set) : '0'}
 												value={set.reps ? String(set.reps) : ''}
-												onchange={(e) => updateSet(kind, set.id, { reps: parseReps(e.currentTarget.value) })}
+												onchange={(e) => updateWorkoutSet(set.id, { reps: parseReps(e.currentTarget.value) })}
 											/>
 											{#if set.rep_max > 0 && set.reps}
 												<span class="target" data-testid="rep-range">{repRange(set)}</span>

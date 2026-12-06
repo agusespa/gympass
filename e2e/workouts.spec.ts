@@ -368,3 +368,54 @@ test('a finished exercise folds away in a running workout', async ({ page }) => 
 	await expect(fold).toHaveAttribute('aria-expanded', 'true');
 	await expect(exercise(page, curl).getByLabel('Weight set 2')).toHaveValue('12');
 });
+
+test('a changed weight or rep count carries on to the sets after it', async ({ page, request }) => {
+	const id = uid();
+	const bench = 'Bench Press';
+	await newWorkout(page, `Carry ${id}`);
+	await addExercise(page, bench);
+	const ex = exercise(page, bench);
+	const values = (label: RegExp) => () =>
+		ex.getByLabel(label).evaluateAll((inputs) => inputs.map((i) => (i as HTMLInputElement).value));
+	const weights = values(/^Weight set \d$/);
+	const reps = values(/^Reps set \d$/);
+	await setText(ex.getByLabel('Weight set 1'), '60');
+	await setText(ex.getByLabel('Reps set 1'), '8');
+	await addSet(page, bench, 4);
+	await expect.poll(weights).toEqual(['60', '60', '60', '60', '60']);
+
+	// Raising a set raises the ones after it; weight and reps carry on separately.
+	await setText(ex.getByLabel('Weight set 2'), '65');
+	await expect.poll(weights).toEqual(['60', '65', '65', '65', '65']);
+	await setText(ex.getByLabel('Reps set 2'), '6');
+	await expect.poll(reps).toEqual(['8', '6', '6', '6', '6']);
+	await expect.poll(weights).toEqual(['60', '65', '65', '65', '65']);
+
+	// A set already done keeps what was done.
+	await ex.getByRole('button', { name: 'Complete set 3', exact: true }).click();
+	await setText(ex.getByLabel('Weight set 2'), '67,5');
+	await expect.poll(weights).toEqual(['60', '67.5', '65', '67.5', '67.5']);
+
+	// A set given its own number (a drop set) keeps it.
+	await setText(ex.getByLabel('Weight set 5'), '50');
+	await setText(ex.getByLabel('Weight set 4'), '70');
+	await expect.poll(weights).toEqual(['60', '67.5', '65', '70', '50']);
+
+	await expect
+		.poll(async () => {
+			const data = await serverData(request);
+			const workout = data.workouts?.find((r) => r.name === `Carry ${id}`);
+			const we = data.workout_exercises?.find((e) => e.workout_id === workout?.id);
+			return (data.sets ?? [])
+				.filter((s) => s.workout_exercise_id === we?.id && !s.deleted)
+				.sort((x, y) => Number(x.position) - Number(y.position))
+				.map((s) => [s.weight_kg, s.reps]);
+		})
+		.toEqual([
+			[60, 8],
+			[67.5, 6],
+			[65, 6],
+			[70, 6],
+			[50, 6]
+		]);
+});

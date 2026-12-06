@@ -550,17 +550,49 @@ export async function updateSet(
 		}
 	>
 ) {
-	const bounded = { ...changes };
-	if (bounded.reps !== undefined) bounded.reps = Math.round(clamp(bounded.reps, MAX_REPS));
-	if (bounded.duration_seconds !== undefined)
-		bounded.duration_seconds = Math.round(clamp(bounded.duration_seconds, MAX_DURATION_SECONDS));
-	if (bounded.weight_kg !== undefined) bounded.weight_kg = clamp(bounded.weight_kg, MAX_WEIGHT_KG);
+	const bounded = boundNumbers(changes);
 	if (bounded.rep_max !== undefined) {
 		bounded.rep_max = Math.round(clamp(bounded.rep_max, MAX_REPS));
 		// A guide, not a rule: rep_min may pass rep_max (reps raised past the max).
 		bounded.rep_min = bounded.rep_max ? Math.round(clamp(bounded.rep_min ?? 0, MAX_REPS)) : 0;
 	}
 	await write(() => patch(tables(kind).sets, id, bounded));
+}
+
+/** A set's logged numbers, rounded and kept within what the server accepts. */
+function boundNumbers<T extends Partial<Pick<SetView, CarriedNumber>>>(changes: T): T {
+	const bounded = { ...changes };
+	if (bounded.reps !== undefined) bounded.reps = Math.round(clamp(bounded.reps, MAX_REPS));
+	if (bounded.duration_seconds !== undefined)
+		bounded.duration_seconds = Math.round(clamp(bounded.duration_seconds, MAX_DURATION_SECONDS));
+	if (bounded.weight_kg !== undefined) bounded.weight_kg = clamp(bounded.weight_kg, MAX_WEIGHT_KG);
+	return bounded;
+}
+
+type CarriedNumber = 'weight_kg' | 'reps' | 'duration_seconds';
+
+/**
+ * Change a workout set's weight, reps or time, and carry the change on to the exercise's later sets
+ * that are not done yet and still hold the old value.
+ * Raising set 2 from 60 to 65 kg makes an untouched set 3 65 kg too; a planned pyramid or drop set
+ * keeps its own numbers.
+ */
+export async function updateWorkoutSet(id: string, changes: Partial<Pick<SetView, CarriedNumber>>) {
+	const bounded = boundNumbers(changes);
+	await write(async () => {
+		const set = await getLive<WorkoutSet>(db.sets, id);
+		if (!set) return;
+		const later = live(
+			await db.sets.where('workout_exercise_id').equals(set.workout_exercise_id).toArray()
+		).filter((s) => s.position > set.position && !s.done);
+		await patch(db.sets, id, bounded);
+		for (const s of later) {
+			const carried = Object.fromEntries(
+				(Object.keys(bounded) as CarriedNumber[]).filter((k) => s[k] === set[k]).map((k) => [k, bounded[k]])
+			);
+			if (Object.keys(carried).length) await patch(db.sets, s.id, carried);
+		}
+	});
 }
 
 export async function deleteSet(kind: Kind, id: string) {
