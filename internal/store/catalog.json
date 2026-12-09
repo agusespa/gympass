@@ -14,6 +14,7 @@
 	{"id": "cable-fly", "name": "Cable Fly", "measure": "reps", "equipment": "cable"},
 	{"id": "cable-glute-kickback", "name": "Cable Glute Kickback", "measure": "reps", "equipment": "cable"},
 	{"id": "cable-lateral-raise", "name": "Cable Lateral Raise", "measure": "reps", "equipment": "cable"},
+	{"id": "cable-oblique-crunch", "name": "Cable Oblique Crunch", "measure": "reps", "equipment": "cable"},
 	{"id": "cable-woodchopper", "name": "Cable Woodchopper", "measure": "reps", "equipment": "cable"},
 	{"id": "chest-press", "name": "Chest Press", "measure": "reps", "equipment": "machine"},
 	{"id": "chin-up", "name": "Chin-Up", "measure": "reps", "equipment": "bodyweight"},
