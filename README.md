@@ -238,13 +238,13 @@ AI assistants can use the same data through the Model Context Protocol at `/mcp`
 
 Services on the same Docker network can call `http://gym-tracker:8080` directly, with full access. Through the tunnel, Access blocks requests before they reach the app: create an Access **service token**, add a policy with the **Service Auth** action that allows it, and send its `CF-Access-Client-Id` and `CF-Access-Client-Secret` headers with every request.
 
-For Claude Code:
+For example, in Claude Code:
 
 ```bash
 claude mcp add --transport http gym-tracker https://gym.example.com/mcp --header "CF-Access-Client-Id: <client id>" --header "CF-Access-Client-Secret: <client secret>"
 ```
 
-Assistants like Claude (web, desktop and phone) and ChatGPT connect from their own cloud and log in with OAuth, so they can't send a service token. Let Cloudflare Access be the OAuth server instead:
+Assistants that connect from their own cloud (web and phone apps) log in with OAuth and can't send a service token. Let Cloudflare Access be the OAuth server instead:
 
-1. In Zero Trust, edit the Access application and, under **Advanced settings**, turn on **Managed OAuth**. Under **Allowed redirect URIs**, add your assistant's OAuth callback, or it can't register ("redirect_uri is not allowed"). For Claude, add `https://claude.ai/api/mcp/auth_callback` and `https://claude.com/api/mcp/auth_callback`.
-2. Add `https://gym.example.com/mcp` as a custom connector in your assistant (in Claude: **Settings → Connectors → Add custom connector**, OAuth fields left empty). You log in through your normal Access policy.
+1. In Zero Trust, edit the Access application and, under **Advanced settings**, turn on **Managed OAuth**. Under **Allowed redirect URIs**, add your assistant's OAuth callback URL, or it can't register (`redirect_uri is not allowed`). For Claude, these are `https://claude.ai/api/mcp/auth_callback` and `https://claude.com/api/mcp/auth_callback`.
+2. Add `https://gym.example.com/mcp` as a custom connector in your assistant, with any OAuth client fields left empty. You log in through your normal Access policy.
