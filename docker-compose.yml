@@ -1,6 +1,6 @@
 # The app has no login of its own. It must only be reachable through a
-# Cloudflare Tunnel protected by Cloudflare Access (see README, "Secure
-# Hosting"), so it publishes no port: cloudflared reaches it over this
+# Cloudflare Tunnel protected by Cloudflare Access (see README,
+# "Authentication"), so it publishes no port: cloudflared reaches it over this
 # compose network. Never add a "ports" section to gym-tracker.
 services:
   gym-tracker:
@@ -11,7 +11,7 @@ services:
     environment:
       DB_PATH: /app/data/gym.db
       PORT: "8080"
-      # Optional: POST finished workouts to n8n (see README, "Webhook").
+      # Optional: POST finished workouts to n8n (see README, "Configuration").
       # WEBHOOK_URL: https://n8n.example.com/webhook/gym-tracker
       # WEBHOOK_SECRET: change-me
 
