@@ -6,7 +6,6 @@
 	import RoutineIcon from '#lib/RoutineIcon.svelte';
 	import { splitLabel } from '#lib/splits.ts';
 	import {
-		createRoutine,
 		createWorkout,
 		listRoutines,
 		listRunningWorkouts,
@@ -53,7 +52,8 @@
 	}
 
 	const startEmpty = () => open(() => createWorkout(), '/workouts');
-	const newRoutine = () => open(() => createRoutine(), '/routines');
+	/** Nothing is created until the new routine is saved. */
+	const newRoutine = () => goto('/routines/new');
 	const start = (id: string) => open(() => startWorkoutFromRoutine(id), '/workouts');
 </script>
 

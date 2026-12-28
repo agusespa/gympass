@@ -7,6 +7,7 @@ import {
 	expect,
 	fillSet,
 	finishWorkout,
+	saveRoutine,
 	serverData,
 	setText,
 	test,
@@ -29,6 +30,7 @@ test('a rep range in a routine carries into its workouts', async ({ page, reques
 	await addSet(page, bench);
 	await expect(plan.getByLabel('Reps set 2')).toHaveValue('8');
 	await expect(plan.getByLabel('Maximum reps for set 2')).toHaveValue('12');
+	await saveRoutine(page);
 
 	await expect
 		.poll(async () => {
@@ -59,6 +61,7 @@ test('a rep range in a routine carries into its workouts', async ({ page, reques
 	await page.getByRole('button', { name: `Edit ${name}` }).click();
 	await setText(plan.getByLabel('Reps set 1'), '10');
 	await setText(plan.getByLabel('Maximum reps for set 1'), '15');
+	await saveRoutine(page);
 
 	// The next session continues from exactly the weight and reps done; changing them is up to you.
 	// The range under the reps is the routine's new one.
@@ -89,6 +92,7 @@ test('the max stays as a guide when the reps pass it', async ({ page, request })
 	await setText(reps, '15');
 	await expect(max).toHaveValue('12');
 	await expect(reps).toHaveValue('15');
+	await saveRoutine(page);
 
 	await expect
 		.poll(async () => {
@@ -101,8 +105,10 @@ test('the max stays as a guide when the reps pass it', async ({ page, request })
 		.toEqual([[15, 15, 12]]);
 
 	// Only clearing the max box removes it.
+	await page.getByRole('button', { name: `Edit Pull ${id}` }).click();
 	await setText(max, '');
 	await expect(max).toHaveValue('');
+	await saveRoutine(page);
 	await expect
 		.poll(async () => {
 			const data = await serverData(request);
@@ -128,6 +134,7 @@ test('a session at the top of the rep range suggests more weight next time', asy
 	await setText(plan.getByLabel('Maximum reps for set 1'), '12');
 	await addSet(page, press);
 	await expect(plan.getByLabel('Maximum reps for set 2')).toHaveValue('12');
+	await saveRoutine(page);
 	const start = async () => {
 		await page.goto('/');
 		await page.getByRole('button', { name: `Start ${name}` }).click();

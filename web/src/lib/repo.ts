@@ -7,6 +7,7 @@ import { catalogExercise, type Equipment } from './catalog';
 import {
 	db,
 	DEFAULT_REST_SECONDS,
+	DRAFT_TABLES,
 	SETTINGS_ID,
 	SYNCED_TABLES,
 	type ExerciseEntry,
@@ -25,7 +26,8 @@ import { MAX_DURATION_SECONDS, MAX_REPS, MAX_TEXT_LEN, MAX_WEEKLY_GOAL, MAX_WEIG
 import { MEASURES, type MeasureKey } from './measurements';
 import { progression, type Progression } from './progression';
 
-export type Kind = 'workout' | 'routine';
+/** A draft is a routine being edited (openDraft). */
+export type Kind = 'workout' | 'routine' | 'draft';
 
 export interface SetView {
 	id: string;
@@ -128,7 +130,7 @@ function keyed<T extends object>(id: string, row: T): T & Synced {
 }
 
 async function write<T>(fn: () => Promise<T>): Promise<T> {
-	const result = await db.transaction('rw', [...SYNCED_TABLES], fn);
+	const result = await db.transaction('rw', [...SYNCED_TABLES, ...DRAFT_TABLES], fn);
 	changed();
 	return result;
 }
@@ -206,8 +208,10 @@ function tables(kind: Kind): KindTables {
 				setParent: 'workout_exercise_id'
 			}
 		: {
-				ex: db.routine_exercises as unknown as KindTables['ex'],
-				sets: db.routine_sets as unknown as KindTables['sets'],
+				ex: (kind === 'draft'
+					? db.draft_routine_exercises
+					: db.routine_exercises) as unknown as KindTables['ex'],
+				sets: (kind === 'draft' ? db.draft_routine_sets : db.routine_sets) as unknown as KindTables['sets'],
 				exParent: 'routine_id',
 				setParent: 'routine_exercise_id'
 			};
@@ -309,22 +313,6 @@ function newRoutine(name: string) {
 	return fresh({ name: cleanName(name), split: '' as const, split_name: '' });
 }
 
-export async function createRoutine(name = 'New routine'): Promise<string> {
-	const r = newRoutine(name);
-	await write(async () => {
-		await db.routines.add(r);
-	});
-	return r.id;
-}
-
-export async function updateRoutine(
-	id: string,
-	changes: Partial<Pick<Routine, 'name' | 'split' | 'split_name'>>
-) {
-	if (changes.name !== undefined) changes = { ...changes, name: cleanName(changes.name) };
-	await write(() => patch(db.routines, id, changes));
-}
-
 export async function deleteRoutine(id: string) {
 	await write(async () => {
 		await patch(db.routines, id, { deleted: true });
@@ -397,6 +385,92 @@ export async function startWorkoutFromRoutine(routineId: string): Promise<string
 		await copyExercises('routine', routineId, 'workout', w.id);
 	});
 	return w.id;
+}
+
+// ---------- routine drafts ----------
+
+/** Every row of a routine or its draft, deleted ones too. */
+async function routineRows(kind: 'routine' | 'draft', id: string) {
+	const t = tables(kind);
+	const routine = await (kind === 'draft' ? db.draft_routines : db.routines).get(id);
+	const exercises = await t.ex.where(t.exParent).equals(id).toArray();
+	const sets = await t.sets
+		.where(t.setParent)
+		.anyOf(exercises.map((e) => e.id))
+		.toArray();
+	return { routine, exercises, sets };
+}
+
+/**
+ * Start editing a routine: copy it into the draft tables, where edits stay until saveDraft.
+ * Without an id the draft is a new routine, which exists only once saved. Returns the
+ * routine's id, or undefined when there is no such routine.
+ */
+export async function openDraft(id?: string): Promise<string | undefined> {
+	return write(async () => {
+		if (!id) return db.draft_routines.add(newRoutine('New routine'));
+		await clearDraft(id);
+		const { routine, exercises, sets } = await routineRows('routine', id);
+		if (!routine || routine.deleted) return undefined;
+		const t = tables('draft');
+		// Copies start clean, so saving writes only the rows that were edited.
+		await db.draft_routines.add({ ...routine, dirty: 0 });
+		await t.ex.bulkAdd(live(exercises).map((e) => ({ ...e, dirty: 0 as const })));
+		await t.sets.bulkAdd(live(sets).map((s) => ({ ...s, dirty: 0 as const })));
+		return id;
+	});
+}
+
+export function getDraft(id: string): Promise<Routine | undefined> {
+	return getLive<Routine>(db.draft_routines, id);
+}
+
+export async function updateDraft(
+	id: string,
+	changes: Partial<Pick<Routine, 'name' | 'split' | 'split_name'>>
+) {
+	if (changes.name !== undefined) changes = { ...changes, name: cleanName(changes.name) };
+	await write(() => patch(db.draft_routines, id, changes));
+}
+
+/** What the user sees of a draft, as text: equal before and after when nothing really changed. */
+export async function draftContent(id: string): Promise<string> {
+	const r = await getDraft(id);
+	// Order and superset grouping, not the positions and group ids behind them, which
+	// change when an exercise is moved away and back.
+	const blocks = toBlocks(await loadExercises('draft', id)).map((b) =>
+		b.items.map((e) => [e.id, e.sets.map(({ position: _position, ...set }) => set)])
+	);
+	return JSON.stringify([r?.name, r?.split, r?.split_name, blocks]);
+}
+
+/** Write a draft's edits to its routine. */
+export async function saveDraft(id: string) {
+	await write(async () => {
+		const { routine, exercises, sets } = await routineRows('draft', id);
+		const save = async <T extends Synced>(table: Table<T, string>, rows: T[]) => {
+			for (const row of rows) {
+				// Unedited, or added and deleted again before it was ever saved.
+				if (!row.dirty || (row.deleted && !(await table.get(row.id)))) continue;
+				await table.put({ ...row, updated_at: stamp() });
+			}
+		};
+		const t = tables('routine');
+		await save(db.routines as unknown as Table<Routine, string>, routine ? [routine] : []);
+		await save(t.ex, exercises);
+		await save(t.sets, sets);
+	});
+}
+
+/** Throw a draft away; the routine keeps what was last saved. */
+export async function clearDraft(id: string) {
+	await write(async () => {
+		const { exercises, sets } = await routineRows('draft', id);
+		const t = tables('draft');
+		await t.sets.bulkDelete(sets.map((s) => s.id));
+		await t.ex.bulkDelete(exercises.map((e) => e.id));
+		await db.draft_routines.delete(id);
+	});
 }
 
 // ---------- exercises & sets ----------

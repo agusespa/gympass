@@ -1,82 +1,186 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { onDestroy, onMount } from 'svelte';
 	import ConfirmButton from '#lib/ConfirmButton.svelte';
 	import ExerciseEditor from '#lib/ExerciseEditor.svelte';
+	import Modal from '#lib/Modal.svelte';
 	import NameInput from '#lib/NameInput.svelte';
 	import RoutineIcon from '#lib/RoutineIcon.svelte';
 	import { SPLITS, type Split } from '#lib/splits.ts';
 	import TopBar from '#lib/TopBar.svelte';
 	import { live } from '#lib/live.svelte.ts';
-	import { deleteRoutine, getRoutine, updateRoutine } from '#lib/repo.ts';
+	import {
+		clearDraft,
+		deleteRoutine,
+		draftContent,
+		getDraft,
+		openDraft,
+		saveDraft,
+		updateDraft
+	} from '#lib/repo.ts';
 	import type { Routine } from '#lib/db.ts';
 
-	const id = $derived(page.params.id ?? '');
+	/** /routines/new edits a routine that does not exist until it is saved. */
+	const isNew = page.params.id === 'new';
+
+	let id = $state('');
+	let missing = $state(false);
+	/** The draft's content as it was opened, to tell whether there is anything to save. */
+	let opened = '';
 	const routine = live(
 		() => id,
-		(id) => getRoutine(id),
+		async (id) => (id ? getDraft(id) : undefined),
 		undefined as Routine | undefined
 	);
 
+	onMount(async () => {
+		const draft = await openDraft(isNew ? undefined : page.params.id);
+		if (!draft) {
+			missing = true;
+			return;
+		}
+		opened = await draftContent(draft);
+		id = draft;
+	});
+	onDestroy(() => {
+		if (id) void clearDraft(id);
+	});
+
+	/** Something in the editor was tapped or changed, so the draft may differ from the routine. */
+	let touched = false;
+	function watch(node: HTMLElement) {
+		const touch = () => (touched = true);
+		node.addEventListener('click', touch);
+		node.addEventListener('change', touch);
+	}
+
+	/** Fields save when they lose focus, which going back or tapping Save need not cause. */
+	function commitField() {
+		if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+	}
+
+	/** Leaving is settled: the edits are saved, discarded or absent. */
+	let leaving = false;
+	let leaveModal: Modal;
+	/** Carries on with the navigation that was held back to ask about the edits. */
+	let leave = () => {};
+
+	beforeNavigate((nav) => {
+		if (leaving || !id) return;
+		commitField();
+		if (!touched) return;
+		// Whether anything changed takes a database read, so hold the navigation until it is known.
+		nav.cancel();
+		// Closing or reloading the page: the browser asks by itself.
+		if (nav.willUnload) return;
+		const { type, to } = nav;
+		const delta = type === 'popstate' ? nav.delta : undefined;
+		leave = () => {
+			leaving = true;
+			if (delta) history.go(delta);
+			else if (to) void goto(to.url);
+		};
+		// A cancelled back is undone by going forward again; let that land first.
+		const settled = delta
+			? new Promise((resolve) => addEventListener('popstate', resolve, { once: true }))
+			: Promise.resolve();
+		void settled.then(async () => {
+			if ((await draftContent(id)) === opened) leave();
+			else leaveModal.open();
+		});
+	});
+
+	async function save() {
+		commitField();
+		await saveDraft(id);
+		leaving = true;
+		// Replaced, so going back from the start screen does not reopen the editor.
+		await goto('/', { replaceState: true });
+	}
+
 	async function remove() {
 		await deleteRoutine(id);
-		await goto('/');
+		leaving = true;
+		await goto('/', { replaceState: true });
 	}
 </script>
 
 {#if routine.current}
-	<TopBar title="Edit routine" fallback="/" />
-	<div class="page-details">
-		<NameInput
-			label="Routine name"
-			value={routine.current.name}
-			onsave={(name) => updateRoutine(id, { name })}
-		/>
-	</div>
-
-	<!-- The split picks the routine's icon; a custom one is named here too. -->
-	<section class="split">
-		<span class="tile"><RoutineIcon split={routine.current.split} /></span>
-		<label class="field">
-			<span class="field-label">Split</span>
-			<select
-				aria-label="Split"
-				value={routine.current.split}
-				onchange={(e) => {
-					const split = e.currentTarget.value as Split | '';
-					updateRoutine(id, { split, split_name: split === 'custom' ? routine.current!.split_name : '' });
-				}}
-			>
-				<option value="">None</option>
-				{#each SPLITS as s (s.id)}
-					<option value={s.id}>{s.label}</option>
-				{/each}
-			</select>
-		</label>
-		{#if routine.current.split === 'custom'}
-			<input
-				class="custom-name"
-				aria-label="Split name"
-				placeholder="Split name, e.g. Arms"
-				value={routine.current.split_name}
-				onchange={(e) => updateRoutine(id, { split_name: e.currentTarget.value.trim() })}
+	<TopBar title={isNew ? 'New routine' : 'Edit routine'} fallback="/" />
+	<div {@attach watch}>
+		<div class="page-details">
+			<NameInput
+				label="Routine name"
+				value={routine.current.name}
+				onsave={(name) => updateDraft(id, { name })}
 			/>
-		{/if}
-	</section>
+		</div>
 
-	{#key id}
-		<ExerciseEditor kind="routine" parentId={id} />
-	{/key}
+		<!-- The split picks the routine's icon; a custom one is named here too. -->
+		<section class="split">
+			<span class="tile"><RoutineIcon split={routine.current.split} /></span>
+			<label class="field">
+				<span class="field-label">Split</span>
+				<select
+					aria-label="Split"
+					value={routine.current.split}
+					onchange={(e) => {
+						const split = e.currentTarget.value as Split | '';
+						updateDraft(id, { split, split_name: split === 'custom' ? routine.current!.split_name : '' });
+					}}
+				>
+					<option value="">None</option>
+					{#each SPLITS as s (s.id)}
+						<option value={s.id}>{s.label}</option>
+					{/each}
+				</select>
+			</label>
+			{#if routine.current.split === 'custom'}
+				<input
+					class="custom-name"
+					aria-label="Split name"
+					placeholder="Split name, e.g. Arms"
+					value={routine.current.split_name}
+					onchange={(e) => updateDraft(id, { split_name: e.currentTarget.value.trim() })}
+				/>
+			{/if}
+		</section>
+
+		<ExerciseEditor kind="draft" parentId={id} />
+	</div>
 
 	<div class="row page-actions">
-		<ConfirmButton label="Delete routine" onconfirm={remove} />
+		{#if !isNew}
+			<ConfirmButton label="Delete routine" onconfirm={remove} />
+		{/if}
 		<span class="spacer"></span>
-		<!-- Edits already autosave; this is just a clear way out. -->
-		<button class="primary" onclick={() => goto('/')}>Done</button>
+		<button class="primary" onclick={save}>Save</button>
 	</div>
-{:else if routine.loaded}
+{:else if missing}
 	<p class="muted">Routine not found. <a href="/">Back to routines</a></p>
 {/if}
+
+<!-- Tapping outside it stays in the editor. -->
+<Modal bind:this={leaveModal} title="Save changes?" message="You have unsaved changes to this routine.">
+	{#snippet buttons(close)}
+		<button
+			class="destructive"
+			onclick={() => {
+				close();
+				leave();
+			}}>Discard</button
+		>
+		<button
+			class="primary"
+			onclick={async () => {
+				close();
+				await saveDraft(id);
+				leave();
+			}}>Save</button
+		>
+	{/snippet}
+</Modal>
 
 <style>
 	.split {

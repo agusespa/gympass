@@ -125,6 +125,9 @@ export const SYNCED_TABLES = [
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
+/** Routines being edited: copies that never sync and are written back when the user saves. */
+export const DRAFT_TABLES = ['draft_routines', 'draft_routine_exercises', 'draft_routine_sets'] as const;
+
 export class GymDB extends Dexie {
 	workouts!: EntityTable<Workout, 'id'>;
 	workout_exercises!: EntityTable<WorkoutExercise, 'id'>;
@@ -132,19 +135,25 @@ export class GymDB extends Dexie {
 	routines!: EntityTable<Routine, 'id'>;
 	routine_exercises!: EntityTable<RoutineExercise, 'id'>;
 	routine_sets!: EntityTable<RoutineSet, 'id'>;
+	draft_routines!: EntityTable<Routine, 'id'>;
+	draft_routine_exercises!: EntityTable<RoutineExercise, 'id'>;
+	draft_routine_sets!: EntityTable<RoutineSet, 'id'>;
 	measurements!: EntityTable<Measurement, 'id'>;
 	settings!: EntityTable<Settings, 'id'>;
 	meta!: EntityTable<Meta, 'key'>;
 
 	constructor() {
 		super('gym-tracker');
-		this.version(2).stores({
+		this.version(3).stores({
 			workouts: 'id, date, dirty',
 			workout_exercises: 'id, workout_id, exercise_id, dirty',
 			sets: 'id, workout_exercise_id, dirty',
 			routines: 'id, dirty',
 			routine_exercises: 'id, routine_id, exercise_id, dirty',
 			routine_sets: 'id, routine_exercise_id, dirty',
+			draft_routines: 'id',
+			draft_routine_exercises: 'id, routine_id',
+			draft_routine_sets: 'id, routine_exercise_id',
 			measurements: 'id, date, dirty',
 			settings: 'id, dirty',
 			meta: 'key'

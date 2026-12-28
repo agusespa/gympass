@@ -47,7 +47,8 @@
 		parentId,
 		collapseDone = false
 	}: {
-		kind: Kind;
+		/** A routine is edited as a draft. */
+		kind: Exclude<Kind, 'routine'>;
 		parentId: string;
 		/** Fold an exercise down to its name once every set is checked off (a running workout). */
 		collapseDone?: boolean;
@@ -566,7 +567,7 @@
 					</div>
 				{/if}
 
-				{#if kind === 'routine'}
+				{#if !checkable}
 					<button class="add-set" onclick={() => addSet(kind, ex.id)}>
 						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
 						Add set
@@ -607,7 +608,11 @@
 </div>
 
 <!-- One confirm for every exercise; the menu that asked has closed by the time it shows. -->
-<Modal bind:this={deleteModal} title="Delete exercise?" message="This can't be undone.">
+<Modal
+	bind:this={deleteModal}
+	title="Delete exercise?"
+	message={checkable ? "This can't be undone." : 'It is gone once you save the routine.'}
+>
 	{#snippet buttons(close)}
 		<button onclick={close}>Cancel</button>
 		<button

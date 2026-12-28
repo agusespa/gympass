@@ -1,10 +1,13 @@
 import {
 	addExercise,
+	addSet,
+	entryOf,
 	exercise,
 	expect,
 	fillSet,
 	finishWorkout,
 	newWorkout,
+	saveRoutine,
 	serverData,
 	setText,
 	test,
@@ -32,7 +35,7 @@ test('save a workout as a routine and start a workout from it', async ({ page })
 
 	// The editor has no Start button; routines are started from the list.
 	await expect(page.getByRole('button', { name: 'Start', exact: true })).toHaveCount(0);
-	await page.goto('/');
+	await saveRoutine(page);
 	await page.getByRole('button', { name: `Start Legs ${id}` }).click();
 	await expect(page).toHaveURL(/\/workouts\//);
 	const ex = exercise(page, squat);
@@ -53,8 +56,7 @@ test('create a routine from scratch, start it from the list, delete it', async (
 	await addExercise(page, 'Barbell Curl');
 	await setText(exercise(page, 'Barbell Curl').getByLabel('Reps set 1'), '12');
 
-	await page.getByRole('button', { name: 'Done' }).click();
-	await expect(page).toHaveURL(/\/$/);
+	await saveRoutine(page);
 	await page.getByRole('button', { name: `Start Arms ${id}` }).click();
 	await expect(page.getByLabel('Workout name')).toHaveValue(`Arms ${id}`);
 	await expect(exercise(page, 'Barbell Curl').getByLabel('Reps set 1')).toHaveValue('12');
@@ -105,6 +107,7 @@ test('warm-up sets in a routine carry into the workout', async ({ page, request 
 	await expect(ex.locator('.rest-pill')).toHaveText(['1:00']);
 
 	// The flag reaches the server.
+	await saveRoutine(page);
 	await expect
 		.poll(async () => {
 			const data = await serverData(request);
@@ -115,7 +118,6 @@ test('warm-up sets in a routine carry into the workout', async ({ page, request 
 		})
 		.toBeGreaterThan(0);
 
-	await page.getByRole('button', { name: 'Back', exact: true }).click();
 	await page.getByRole('button', { name: `Start Warm ${id}` }).click();
 	await expect(page).toHaveURL(/\/workouts\//);
 	const w = exercise(page, press);
@@ -146,4 +148,98 @@ test('a new routine exercise starts from the last workout with it', async ({ pag
 	await addExercise(page, lunge);
 	await expect(exercise(page, lunge).getByLabel('Reps set 1')).toHaveValue('12');
 	await expect(exercise(page, lunge).getByLabel('Weight set 1')).toHaveCount(0);
+});
+
+test('going back asks whether to save or discard the edits to a routine', async ({ page, request }) => {
+	const id = uid();
+	const curl = 'Barbell Curl';
+	const ex = exercise(page, curl);
+	const back = page.getByRole('button', { name: 'Back', exact: true });
+	const edit = page.getByRole('button', { name: `Edit Arms ${id}` });
+	const dialog = page.getByRole('dialog', { name: 'Save changes?' });
+	const deleteSet = ex.getByRole('button', { name: /^Delete set/ });
+
+	await page.goto('/');
+	await page.getByRole('button', { name: 'New routine' }).click();
+	await setText(page.getByLabel('Routine name'), `Arms ${id}`);
+	await addExercise(page, curl);
+	await setText(ex.getByLabel('Reps set 1'), '12');
+	await addSet(page, curl);
+	await addSet(page, curl);
+	await expect(deleteSet).toHaveCount(3);
+	await saveRoutine(page);
+
+	// Nothing changed: no question.
+	await edit.click();
+	await expect(deleteSet).toHaveCount(3);
+	await back.click();
+	await expect(page).toHaveURL('/');
+
+	// Changed and changed back, still nothing to ask.
+	await edit.click();
+	await setText(ex.getByLabel('Reps set 1'), '10');
+	await setText(ex.getByLabel('Reps set 1'), '12');
+	await back.click();
+	await expect(page).toHaveURL('/');
+
+	// Deleted sets come back when discarded; until then, tapping outside keeps editing.
+	await edit.click();
+	await deleteSet.first().click();
+	await expect(deleteSet).toHaveCount(2);
+	await back.click();
+	await expect(dialog).toBeVisible();
+	await page.mouse.click(5, 5);
+	await expect(dialog).toBeHidden();
+	await expect(page).toHaveURL(/\/routines\//);
+	await expect(deleteSet).toHaveCount(2);
+	await back.click();
+	await dialog.getByRole('button', { name: 'Discard' }).click();
+	await expect(page).toHaveURL('/');
+	await edit.click();
+	await expect(deleteSet).toHaveCount(3);
+
+	// A field still being typed in counts, also with the browser's own back.
+	await ex.getByLabel('Reps set 1').fill('8');
+	await page.goBack();
+	await expect(dialog).toBeVisible();
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(page).toHaveURL('/');
+	await edit.click();
+	await expect(ex.getByLabel('Reps set 1')).toHaveValue('8');
+	await expect(deleteSet).toHaveCount(3);
+
+	// Only the saved edit reached the server.
+	await expect
+		.poll(async () => {
+			const data = await serverData(request);
+			const entry = entryOf(data, 'routine_exercises', curl)?.id;
+			return data.routine_sets
+				?.filter((s) => s.routine_exercise_id === entry)
+				.sort((a, b) => Number(a.position) - Number(b.position))
+				.map((s) => [s.reps, s.deleted]);
+		})
+		.toEqual([
+			[8, false],
+			[12, false],
+			[12, false]
+		]);
+});
+
+test('a new routine exists only once it is saved', async ({ page }) => {
+	const id = uid();
+	const back = page.getByRole('button', { name: 'Back', exact: true });
+	await page.goto('/');
+
+	// Backing out of an untouched one leaves nothing behind.
+	await page.getByRole('button', { name: 'New routine' }).click();
+	await expect(page.getByLabel('Routine name')).toBeVisible();
+	await back.click();
+	await expect(page.getByText('No routines yet')).toBeVisible();
+
+	await page.getByRole('button', { name: 'New routine' }).click();
+	await setText(page.getByLabel('Routine name'), `Core ${id}`);
+	await back.click();
+	const dialog = page.getByRole('dialog', { name: 'Save changes?' });
+	await dialog.getByRole('button', { name: 'Discard' }).click();
+	await expect(page.getByText('No routines yet')).toBeVisible();
 });

@@ -10,6 +10,7 @@ import {
 	finishWorkout,
 	folded,
 	newWorkout,
+	saveRoutine,
 	serverData,
 	setText,
 	test,
@@ -258,7 +259,7 @@ test('only checked-off sets count', async ({ page, request }) => {
 	await setText(exercise(page, dips).getByLabel('Reps set 1'), '12');
 	// Routines are plans, so they have no checkmarks.
 	await expect(page.getByRole('button', { name: /^Complete set/ })).toHaveCount(0);
-	await page.goto('/');
+	await saveRoutine(page);
 	await page.getByRole('button', { name: `Start Pull ${id}` }).click();
 	await expect(page).toHaveURL(/\/workouts\//);
 
