@@ -453,3 +453,23 @@ test('a long workout can be saved from the Finish screen without scrolling', asy
 	await save.click();
 	await expect(page).toHaveURL('/profile');
 });
+
+test('the Finish screen keeps its buttons at the bottom after a short workout', async ({ page }) => {
+	await newWorkout(page, `Short ${uid()}`);
+	await addExercise(page, 'Bench Press');
+	await fillSet(page, 'Bench Press', 1, '20', '10');
+	await page.getByRole('button', { name: 'Finish', exact: true }).click();
+	await expect(page.getByRole('list', { name: 'Exercises done' })).toBeVisible();
+
+	for (const name of ['Save workout', 'Save as routine', 'Discard workout']) {
+		await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+	}
+	// Only the page's own bottom padding is left below the last button, and nothing scrolls.
+	const box = (await page.getByRole('button', { name: 'Discard workout' }).boundingBox())!;
+	const { height, scrollable } = await page.evaluate(() => ({
+		height: window.innerHeight,
+		scrollable: document.documentElement.scrollHeight - window.innerHeight
+	}));
+	expect(height - (box.y + box.height)).toBeLessThan(40);
+	expect(scrollable).toBe(0);
+});
