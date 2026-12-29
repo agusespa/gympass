@@ -534,14 +534,14 @@
 		font-weight: 600;
 	}
 
-	/* Only a workout fills a day: today and the selected day are rings, so neither hides it. */
-	.day.selected {
-		box-shadow: inset 0 0 0 1.5px var(--text);
-	}
-
-	/* After .selected: today keeps its green ring when it is the selected day. */
 	.day.today {
 		box-shadow: inset 0 0 0 1.5px var(--accent);
+	}
+
+	.day.selected {
+		background: var(--accent);
+		color: var(--accent-text);
+		font-weight: 600;
 	}
 
 	.section-title {
