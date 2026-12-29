@@ -420,3 +420,36 @@ test('a changed weight or rep count carries on to the sets after it', async ({ p
 			[50, 6]
 		]);
 });
+
+test('a long workout can be saved from the Finish screen without scrolling', async ({ page }) => {
+	const id = uid();
+	const names = ['Bench Press', 'Barbell Row', 'Arnold Press', 'Cable Fly', 'Face Pull', 'Barbell Curl', 'Cable Crunch'];
+	await newWorkout(page, `Long ${id}`);
+	for (const name of names) {
+		await addExercise(page, name);
+		await fillSet(page, name, 1, '20', '10');
+	}
+	// Added but never checked off, so there is a warning to show.
+	await addExercise(page, 'Dip');
+
+	await page.getByRole('button', { name: 'Finish', exact: true }).click();
+	const save = page.getByRole('button', { name: 'Save workout' });
+	const discard = page.getByRole('button', { name: 'Discard workout' });
+	const last = page.getByRole('list', { name: 'Exercises done' }).getByText('Cable Crunch');
+	await expect(last).toBeAttached();
+	// Save floats over the list, and the warning is above it, where it can't be missed.
+	await expect(save).toBeInViewport({ ratio: 1 });
+	await expect(page.getByTestId('unchecked')).toBeInViewport({ ratio: 1 });
+	await expect(discard).not.toBeInViewport();
+
+	// At the end, Save sits between the list and the other choices, covering neither.
+	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+	await expect(discard).toBeInViewport({ ratio: 1 });
+	const top = async (l: typeof save) => (await l.boundingBox())!.y;
+	expect(await top(save)).toBeGreaterThan(await top(last));
+	expect(await top(page.getByRole('button', { name: 'Save as routine' }))).toBeGreaterThan(await top(save));
+
+	await page.evaluate(() => window.scrollTo(0, 0));
+	await save.click();
+	await expect(page).toHaveURL('/profile');
+});

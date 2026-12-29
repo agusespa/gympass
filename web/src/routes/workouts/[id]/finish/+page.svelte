@@ -112,6 +112,13 @@
 		</div>
 	</dl>
 
+	<!-- Above the list: Save is always in reach, so a warning further down could be missed. -->
+	{#if done.length > 0 && unchecked > 0}
+		<p class="muted unchecked" data-testid="unchecked">
+			{unchecked} unchecked {plural(unchecked, 'set')} won't count.
+		</p>
+	{/if}
+
 	{#if done.length > 0}
 		<ul class="card exercises" aria-label="Exercises done">
 			{#each done as e (e.id)}
@@ -124,15 +131,12 @@
 	{:else if exercises.loaded}
 		<p class="muted empty">No sets checked off yet.</p>
 	{/if}
-	{#if done.length > 0 && unchecked > 0}
-		<p class="muted unchecked" data-testid="unchecked">
-			{unchecked} unchecked {plural(unchecked, 'set')} won't count.
-		</p>
-	{/if}
 
-	<!-- Decided after reading the summary, so every choice sits at the end, in thumb reach. -->
-	<div class="end-actions">
+	<!-- Floats at the bottom of the screen until the end of the list, then stays above the other choices. -->
+	<div class="save">
 		<button class="primary" onclick={save}>Save workout</button>
+	</div>
+	<div class="end-actions">
 		<button onclick={() => openAsRoutine(id)}>Save as routine</button>
 		<ConfirmButton
 			label="Discard workout"
@@ -210,12 +214,37 @@
 		border-top: 1px solid var(--border);
 	}
 
+	.save {
+		--gap: calc(env(safe-area-inset-bottom) + 16px);
+		position: sticky;
+		bottom: var(--gap);
+		z-index: 1;
+		margin-top: 1.5rem;
+	}
+
+	/* Fades the list out behind the floating button, down to the screen's edge. */
+	.save::before {
+		content: '';
+		position: absolute;
+		inset: -1.5rem 0 calc(-1 * var(--gap));
+		z-index: -1;
+		background: linear-gradient(transparent, var(--bg) 1.5rem);
+		pointer-events: none;
+	}
+
+	.save button {
+		width: 100%;
+	}
+
+	/* Over the fade above, which reaches below the Save button. */
 	.end-actions {
+		position: relative;
+		z-index: 1;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		gap: 0.75rem;
-		margin-top: 1.5rem;
+		margin-top: 0.75rem;
 	}
 
 	.end-actions > :global(button) {
@@ -230,6 +259,6 @@
 	.unchecked {
 		text-align: center;
 		font-size: 0.9rem;
-		margin: 0.75rem 0 0;
+		margin: 0 0 1rem;
 	}
 </style>
