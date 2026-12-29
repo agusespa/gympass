@@ -10,6 +10,8 @@ test.beforeEach(async ({ page }) => {
 
 /** Drag a finger down from near the top of the page by `distance` px and let go. */
 async function pull(page: Page, distance: number) {
+  // The page can finish loading before the app mounts and starts listening for touches.
+  await page.getByTestId("pull-to-refresh").waitFor({ state: "attached" });
   await page.evaluate((distance) => {
     const fire = (type: string, y: number) => {
       const touch = new Touch({
