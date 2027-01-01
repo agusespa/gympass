@@ -173,9 +173,9 @@
 {/if}
 
 <style>
-	/* Room for the fixed buttons, less the bottom padding <main> already has (see +layout.svelte). */
+	/* Room for the part of the button panel on screen, less the bottom padding <main> already has (see +layout.svelte). */
 	.screen {
-		padding-bottom: max(0px, calc(var(--actions-height) - env(safe-area-inset-bottom) - 2rem));
+		padding-bottom: max(0px, calc(var(--actions-height) - 4rem - env(safe-area-inset-bottom) - 2rem));
 	}
 
 	.stats {
@@ -220,21 +220,24 @@
 		border-top: 1px solid var(--border);
 	}
 
-	/* As wide as <main>, edge to edge on a phone. */
+	/*
+	 * As wide as <main>, edge to edge on a phone. The same glass as the top bar, reaching 4rem past the
+	 * bottom of the screen to cover any strip left below on iOS (see html in app.css).
+	 */
 	.actions {
 		position: fixed;
-		inset: auto 0 0;
+		inset: auto 0 -4rem;
 		z-index: 10;
 		display: flex;
 		flex-direction: column;
 		gap: 0.75rem;
 		max-width: 640px;
 		margin: 0 auto;
-		padding: 0.9rem 1rem calc(env(safe-area-inset-bottom) + 1rem);
-		background: var(--surface);
+		padding: 0.9rem 1rem calc(env(safe-area-inset-bottom) + 5rem);
+		background: var(--bar);
+		-webkit-backdrop-filter: var(--bar-filter);
+		backdrop-filter: var(--bar-filter);
 		border-top: 1px solid var(--border);
-		/* Covers any strip left below on iOS (see html in app.css). */
-		box-shadow: 0 4rem var(--surface);
 	}
 
 	.empty {
