@@ -172,14 +172,12 @@ test('a finished workout is only to read until Edit is tapped', async ({ page })
 	await expect(page.getByRole('button', { name: /^Complete set/ })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Exercise options' })).toHaveCount(0);
 
-	// Back, name, date and Edit share one line, without overlapping, even with a long name.
-	const edit = page.getByRole('button', { name: 'Edit', exact: true });
+	// Back, name and date share one line, without overlapping, even with a long name.
 	const boxes = await Promise.all(
 		[
 			page.getByRole('button', { name: 'Back', exact: true }),
 			page.getByRole('heading', { name: new RegExp(id) }),
-			page.locator('time'),
-			edit
+			page.locator('time')
 		].map(async (l) => (await l.boundingBox())!)
 	);
 	const middle = (b: (typeof boxes)[0]) => b.y + b.height / 2;
@@ -189,7 +187,7 @@ test('a finished workout is only to read until Edit is tapped', async ({ page })
 	}
 
 	// Edit brings the editor back, skipped sets included; a fix shows in the summary.
-	await edit.click();
+	await page.getByRole('button', { name: 'Edit', exact: true }).click();
 	await expect(exercise(page, 'Dip')).toBeVisible();
 	await expect(exercise(page, squat).getByLabel('Weight set 2')).toBeVisible();
 	await setText(exercise(page, squat).getByLabel('Weight set 1'), '62,5');
@@ -490,7 +488,7 @@ test('a long workout can be saved from the Finish screen without scrolling', asy
 	await expect(save).toBeInViewport({ ratio: 1 });
 	await expect(discard).toBeInViewport({ ratio: 1 });
 	await expect(page.getByTestId('unchecked')).toBeInViewport({ ratio: 1 });
-	const panel = page.getByTestId('finish-actions');
+	const panel = page.getByTestId('bottom-actions');
 	const before = await panel.boundingBox();
 
 	// Scrolling to the end moves the list clear of the buttons, which stay where they were.
@@ -503,6 +501,27 @@ test('a long workout can be saved from the Finish screen without scrolling', asy
 	await page.evaluate(() => window.scrollTo(0, 0));
 	await save.click();
 	await expect(page).toHaveURL('/profile');
+
+	// Opened from history, its buttons are at the bottom too, and the last exercise scrolls clear of them.
+	await page.getByRole('link', { name: new RegExp(`Long ${id}`) }).click();
+	const inView = async () => {
+		for (const name of ['Edit', 'Save as routine', 'Delete workout']) {
+			await expect(panel.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+		}
+	};
+	await inView();
+	// The "Workout finished" message, still showing, doesn't cover them.
+	await expect
+		.poll(async () => {
+			const toast = (await page.getByRole('status').boundingBox())!;
+			return toast.y + toast.height < (await panel.boundingBox())!.y;
+		})
+		.toBe(true);
+	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+	expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+	await inView();
+	const lastExercise = (await exercise(page, 'Cable Crunch').boundingBox())!;
+	expect(lastExercise.y + lastExercise.height).toBeLessThan((await panel.boundingBox())!.y);
 });
 
 test('the Finish screen keeps its buttons at the bottom after a short workout', async ({ page }) => {

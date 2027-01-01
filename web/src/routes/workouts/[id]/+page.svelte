@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import BottomActions from '#lib/BottomActions.svelte';
 	import ConfirmButton from '#lib/ConfirmButton.svelte';
 	import ExerciseEditor from '#lib/ExerciseEditor.svelte';
 	import NameInput from '#lib/NameInput.svelte';
@@ -99,7 +100,6 @@
 			{/snippet}
 			{#snippet action()}
 				<time datetime={w.date}>{compactDate(w.date)}</time>
-				<button class="pill" onclick={() => (editingId = id)}>Edit</button>
 			{/snippet}
 		</TopBar>
 	{/if}
@@ -112,11 +112,13 @@
 		<div class="summary">
 			<WorkoutSummary exercises={exercises.current} />
 		</div>
-		<div class="row page-actions">
-			<button onclick={() => openAsRoutine(id)}>Save as routine</button>
-			<span class="spacer"></span>
+		<BottomActions>
+			<div class="pair">
+				<button onclick={() => (editingId = id)}>Edit</button>
+				<button onclick={() => openAsRoutine(id)}>Save as routine</button>
+			</div>
 			<ConfirmButton label="Delete workout" onconfirm={remove} />
-		</div>
+		</BottomActions>
 	{/if}
 {:else if workout.loaded}
 	<p class="muted">Workout not found. <a href="/profile">Back to history</a></p>
@@ -145,11 +147,16 @@
 		margin-top: 1rem;
 	}
 
+	.pair {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.75rem;
+	}
+
 	/* The quiet readouts in the bar are styled like the clock: same size, weight and icon. */
 	.progress,
 	time {
 		align-self: center;
-		margin-right: 0.75rem;
 		color: var(--muted);
 		font-size: 0.95rem;
 		font-weight: 500;
@@ -160,6 +167,7 @@
 	.progress {
 		display: flex;
 		align-items: center;
+		margin-right: 0.75rem;
 	}
 
 	.done-icon {

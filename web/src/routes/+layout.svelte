@@ -142,7 +142,8 @@
 	.toast {
 		position: fixed;
 		left: 50%;
-		bottom: calc(env(safe-area-inset-bottom) + 16px);
+		/* Above a screen's bottom buttons, if it has any; 4rem of their panel is off screen (see BottomActions). */
+		bottom: calc(max(env(safe-area-inset-bottom), var(--actions-height, 0px) - 4rem) + 16px);
 		transform: translateX(-50%);
 		z-index: 20;
 		display: flex;

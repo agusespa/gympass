@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import BottomActions from '#lib/BottomActions.svelte';
 	import ConfirmButton from '#lib/ConfirmButton.svelte';
 	import Modal from '#lib/Modal.svelte';
 	import NameInput from '#lib/NameInput.svelte';
@@ -61,8 +62,6 @@
 	});
 
 	let nothingLogged = $state<Modal>();
-	/** Height of the button panel, kept free at the end of the page so the list can scroll clear of it. */
-	let actionsHeight = $state(0);
 
 	/** No confirmation: the toast offers an undo instead. An empty workout asks first. */
 	async function save() {
@@ -98,51 +97,48 @@
 
 {#if workout.current}
 	{@const w = workout.current}
-	<div class="screen" style:--actions-height="{actionsHeight}px">
-		<TopBar title="Finish workout" fallback={`/workouts/${id}`} />
+	<TopBar title="Finish workout" fallback={`/workouts/${id}`} />
 
-		<div class="page-details">
-			<NameInput label="Workout name" value={w.name} onsave={(name) => updateWorkout(id, { name })} />
-		</div>
-
-		<dl class="stats">
-			<div>
-				<dt>Exercises</dt>
-				<dd>{totals.exercises}</dd>
-			</div>
-			<div>
-				<dt>Sets</dt>
-				<dd>{totals.sets}</dd>
-			</div>
-			<div>
-				<dt>Reps</dt>
-				<dd>{totals.reps}</dd>
-			</div>
-		</dl>
-
-		<!-- Above the list: Save is always in reach, so a warning further down could be missed. -->
-		{#if done.length > 0 && unchecked > 0}
-			<p class="muted unchecked" data-testid="unchecked">
-				{unchecked} unchecked {plural(unchecked, 'set')} won't count.
-			</p>
-		{/if}
-
-		{#if done.length > 0}
-			<ul class="card exercises" aria-label="Exercises done">
-				{#each done as e (e.id)}
-					<li>
-						<span>{e.name}</span>
-						<span class="muted">{summary(e)}</span>
-					</li>
-				{/each}
-			</ul>
-		{:else if exercises.loaded}
-			<p class="muted empty">No sets checked off yet.</p>
-		{/if}
+	<div class="page-details">
+		<NameInput label="Workout name" value={w.name} onsave={(name) => updateWorkout(id, { name })} />
 	</div>
 
-	<!-- Fixed to the bottom of the screen: neither button moves as the list scrolls behind them. -->
-	<div class="actions" data-testid="finish-actions" bind:offsetHeight={actionsHeight}>
+	<dl class="stats">
+		<div>
+			<dt>Exercises</dt>
+			<dd>{totals.exercises}</dd>
+		</div>
+		<div>
+			<dt>Sets</dt>
+			<dd>{totals.sets}</dd>
+		</div>
+		<div>
+			<dt>Reps</dt>
+			<dd>{totals.reps}</dd>
+		</div>
+	</dl>
+
+	<!-- Above the list: Save is always in reach, so a warning further down could be missed. -->
+	{#if done.length > 0 && unchecked > 0}
+		<p class="muted unchecked" data-testid="unchecked">
+			{unchecked} unchecked {plural(unchecked, 'set')} won't count.
+		</p>
+	{/if}
+
+	{#if done.length > 0}
+		<ul class="card exercises" aria-label="Exercises done">
+			{#each done as e (e.id)}
+				<li>
+					<span>{e.name}</span>
+					<span class="muted">{summary(e)}</span>
+				</li>
+			{/each}
+		</ul>
+	{:else if exercises.loaded}
+		<p class="muted empty">No sets checked off yet.</p>
+	{/if}
+
+	<BottomActions>
 		<button class="primary" onclick={save}>Save workout</button>
 		<ConfirmButton
 			label="Discard workout"
@@ -150,7 +146,7 @@
 			message="Nothing from this workout will be saved."
 			onconfirm={discard}
 		/>
-	</div>
+	</BottomActions>
 
 	<Modal
 		bind:this={nothingLogged}
@@ -178,11 +174,6 @@
 {/if}
 
 <style>
-	/* Room for the part of the button panel on screen, less the bottom padding <main> already has (see +layout.svelte). */
-	.screen {
-		padding-bottom: max(0px, calc(var(--actions-height) - 4rem - env(safe-area-inset-bottom) - 2rem));
-	}
-
 	.stats {
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
@@ -222,26 +213,6 @@
 	}
 
 	.exercises li + li {
-		border-top: 1px solid var(--border);
-	}
-
-	/*
-	 * As wide as <main>, edge to edge on a phone. The same glass as the top bar, reaching 4rem past the
-	 * bottom of the screen to cover any strip left below on iOS (see html in app.css).
-	 */
-	.actions {
-		position: fixed;
-		inset: auto 0 -4rem;
-		z-index: 10;
-		display: flex;
-		flex-direction: column;
-		gap: 0.75rem;
-		max-width: 640px;
-		margin: 0 auto;
-		padding: 0.9rem 1rem calc(env(safe-area-inset-bottom) + 5rem);
-		background: var(--bar);
-		-webkit-backdrop-filter: var(--bar-filter);
-		backdrop-filter: var(--bar-filter);
 		border-top: 1px solid var(--border);
 	}
 
