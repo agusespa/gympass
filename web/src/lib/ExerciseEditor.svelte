@@ -21,6 +21,7 @@
 		REST_CHOICES
 	} from './format';
 	import { live } from './live.svelte';
+	import { exercisesName } from './workout.svelte';
 	import {
 		addExercise,
 		addSet,
@@ -58,13 +59,15 @@
 	const exercises = live(
 		() => [kind, parentId] as const,
 		([k, id]) => loadExercises(k, id),
-		[] as ExerciseView[]
+		[] as ExerciseView[],
+		([k, id]) => (k === 'workout' ? exercisesName(id) : undefined)
 	);
 	/** What adding a step of weight would do, by exercise entry id; only a running workout has any. */
 	const progressions = live(
 		() => [kind, parentId] as const,
 		async ([k, id]): Promise<Record<string, Progression>> => (k === 'workout' ? loadProgressions(id) : {}),
-		{}
+		{},
+		([k, id]) => (k === 'workout' ? `progressions:${id}` : undefined)
 	);
 
 	const blocks = $derived(toBlocks(exercises.current));

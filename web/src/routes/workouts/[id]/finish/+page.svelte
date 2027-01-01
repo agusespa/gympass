@@ -14,9 +14,10 @@
 		type ExerciseView,
 		type SetView
 	} from '#lib/repo.ts';
+	import { forget } from '#lib/live.svelte.ts';
 	import { showToast } from '#lib/toast.svelte.ts';
 	import { plural, setLabel } from '#lib/format.ts';
-	import { liveWorkout } from '#lib/workout.svelte.ts';
+	import { liveWorkout, workoutName } from '#lib/workout.svelte.ts';
 
 	const id = $derived(page.params.id ?? '');
 	const { workout, exercises } = liveWorkout(() => id);
@@ -54,7 +55,9 @@
 
 	// Opening this page for a workout that is already in history goes back to it.
 	$effect(() => {
-		if (!saving && workout.current?.finished_at != null) goto(`/workouts/${id}`, { replaceState: true });
+		if (!saving && workout.fresh && workout.current?.finished_at != null) {
+			goto(`/workouts/${id}`, { replaceState: true });
+		}
 	});
 
 	let nothingLogged = $state<Modal>();
@@ -79,6 +82,8 @@
 				label: 'Undo',
 				run: async () => {
 					await resumeWorkout(finished);
+					// Remembered as finished, which would show its summary for a moment.
+					forget(workoutName(finished));
 					await goto(`/workouts/${finished}`);
 				}
 			}

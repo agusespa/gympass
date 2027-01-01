@@ -16,7 +16,7 @@
 	import { listMeasurements } from '#lib/repo.ts';
 	import TopBar from '#lib/TopBar.svelte';
 
-	const checkIns = live(listMeasurements, [] as Measurement[]);
+	const checkIns = live(listMeasurements, [] as Measurement[], 'check-ins');
 	const current = $derived(latest(checkIns.current));
 
 	// Logging again today adds to today's check-in instead of starting a second one.

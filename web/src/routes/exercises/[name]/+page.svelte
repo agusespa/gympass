@@ -7,7 +7,7 @@
 	import { exerciseSessions, exerciseStats, loadHistory, type History } from '#lib/stats.ts';
 
 	const key = $derived(page.params.name ?? '');
-	const history = live(loadHistory, { workoutDates: [], performances: [] } as History);
+	const history = live(loadHistory, { workoutDates: [], performances: [] } as History, 'history');
 
 	const stats = $derived(exerciseStats(history.current).find((x) => x.key === key));
 	const sessions = $derived(exerciseSessions(history.current, key));

@@ -1,4 +1,10 @@
+<script lang="ts" module>
+	/** The calendar's day and month when the screen was last open, and the date that was. */
+	let picked: { on: string; selected: string; month: Date } | undefined;
+</script>
+
 <script lang="ts">
+	import { navigating } from '$app/state';
 	import type { Measurement, Workout } from '#lib/db.ts';
 	import { addDays, isoDate, parseIso, today } from '#lib/dates.ts';
 	import { duration, durationLabel, kg, kg1, longDate, plural, setLabel, shortDate } from '#lib/format.ts';
@@ -19,10 +25,10 @@
 	import { syncNeedsAttention } from '#lib/sync.svelte.ts';
 	import WeeklyChart from '#lib/WeeklyChart.svelte';
 
-	const workouts = live(listWorkouts, [] as Workout[]);
-	const history = live(loadHistory, { workoutDates: [], performances: [] } as History);
-	const goal = live(getWeeklyGoal, 0);
-	const checkIns = live(listMeasurements, [] as Measurement[]);
+	const workouts = live(listWorkouts, [] as Workout[], 'workouts');
+	const history = live(loadHistory, { workoutDates: [], performances: [] } as History, 'history');
+	const goal = live(getWeeklyGoal, 0, 'goal');
+	const checkIns = live(listMeasurements, [] as Measurement[], 'check-ins');
 	/** The Body card's measurements, those of them ever logged. */
 	const CARD: MeasureKey[] = ['weight_kg', 'waist_cm'];
 	const body = $derived(latest(checkIns.current).filter((l) => CARD.includes(l.measure.key)));
@@ -58,9 +64,14 @@
 	}
 
 	const exerciseHref = (key: string) => `/exercises/${encodeURIComponent(key)}`;
-	let selected = $state(todayIso);
+	// Going back here keeps the day; opening the screen anew (a tab, a finished workout) starts at today.
+	const kept = navigating.type === 'popstate' && picked?.on === todayIso ? picked : undefined;
+	let selected = $state(kept?.selected ?? todayIso);
 	// First day of the month on screen.
-	let month = $state(parseIso(`${todayIso.slice(0, 7)}-01`));
+	let month = $state(kept?.month ?? parseIso(`${todayIso.slice(0, 7)}-01`));
+	$effect(() => {
+		picked = { on: todayIso, selected, month };
+	});
 
 	const byDate = $derived.by(() => {
 		const map = new Map<string, Workout[]>();
