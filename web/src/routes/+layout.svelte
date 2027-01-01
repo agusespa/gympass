@@ -33,6 +33,8 @@
 	// Switching tabs slides the page toward the tab that was tapped (Safari 18+, Chrome);
 	// browsers without view transitions just switch.
 	onNavigate((nav) => {
+		// Going back is usually a swipe, which iOS animates itself: a slide after it looks like a reload.
+		if (nav.type === 'popstate') return;
 		const from = TABS.indexOf(nav.from?.url.pathname ?? '');
 		const to = TABS.indexOf(nav.to?.url.pathname ?? '');
 		if (from < 0 || to < 0 || from === to || !document.startViewTransition) return;

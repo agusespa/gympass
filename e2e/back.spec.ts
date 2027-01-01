@@ -76,3 +76,23 @@ test('going back to Profile keeps the day picked on the calendar', async ({ page
 	await page.getByRole('link', { name: 'Profile' }).click();
 	await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
 });
+
+test('the tab slide plays for a tap, not for going back', async ({ page }) => {
+	await page.addInitScript(() => {
+		const start = document.startViewTransition?.bind(document);
+		if (!start) return;
+		document.startViewTransition = ((update: () => Promise<void>) => {
+			const root = document.documentElement;
+			root.dataset.slides = String(Number(root.dataset.slides ?? 0) + 1);
+			return start(update);
+		}) as typeof document.startViewTransition;
+	});
+	await openApp(page);
+	await page.getByRole('link', { name: 'Profile' }).click();
+	await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+	await expect(page.locator('html')).toHaveAttribute('data-slides', '1');
+
+	await page.goBack();
+	await expect(page.getByRole('button', { name: 'Start empty workout' })).toBeVisible();
+	await expect(page.locator('html')).toHaveAttribute('data-slides', '1');
+});
