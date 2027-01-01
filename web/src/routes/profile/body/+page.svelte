@@ -109,7 +109,6 @@
 		place-items: center;
 		min-height: 32px;
 		padding: 0 0.95rem;
-		margin-right: -0.25rem;
 		border-radius: 999px;
 		background: var(--accent);
 		color: var(--accent-text);

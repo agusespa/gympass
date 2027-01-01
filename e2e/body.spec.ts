@@ -13,6 +13,13 @@ test('log, chart and edit body measurements', async ({ page, request }) => {
 	await card.click();
 	await expect(page).toHaveURL(/\/profile\/body$/);
 
+	// The Log button's right edge lines up with the cards below it.
+	const [log, list] = await Promise.all(
+		[page.getByRole('link', { name: 'Log' }), page.getByRole('list', { name: 'Check-ins' })].map(
+			async (l) => (await l.boundingBox())!
+		)
+	);
+	expect(Math.abs(log.x + log.width - (list.x + list.width))).toBeLessThan(1);
 	await page.getByRole('link', { name: 'Log' }).click();
 	await expect(page).toHaveURL(/\/profile\/body\/new$/);
 	// A new check-in is today's, so it has no date to pick, and starts empty, hinting at the last values.
