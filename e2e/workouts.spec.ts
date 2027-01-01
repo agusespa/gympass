@@ -437,17 +437,19 @@ test('a long workout can be saved from the Finish screen without scrolling', asy
 	const discard = page.getByRole('button', { name: 'Discard workout' });
 	const last = page.getByRole('list', { name: 'Exercises done' }).getByText('Cable Crunch');
 	await expect(last).toBeAttached();
-	// Save floats over the list, and the warning is above it, where it can't be missed.
+	// The buttons float over the list, and the warning is above it, where it can't be missed.
 	await expect(save).toBeInViewport({ ratio: 1 });
-	await expect(page.getByTestId('unchecked')).toBeInViewport({ ratio: 1 });
-	await expect(discard).not.toBeInViewport();
-
-	// At the end, Save sits between the list and the other choices, covering neither.
-	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 	await expect(discard).toBeInViewport({ ratio: 1 });
-	const top = async (l: typeof save) => (await l.boundingBox())!.y;
-	expect(await top(save)).toBeGreaterThan(await top(last));
-	expect(await top(page.getByRole('button', { name: 'Save as routine' }))).toBeGreaterThan(await top(save));
+	await expect(page.getByTestId('unchecked')).toBeInViewport({ ratio: 1 });
+	const panel = page.getByTestId('finish-actions');
+	const before = await panel.boundingBox();
+
+	// Scrolling to the end moves the list clear of the buttons, which stay where they were.
+	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+	expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+	expect(await panel.boundingBox()).toEqual(before);
+	const lastBox = (await last.boundingBox())!;
+	expect(lastBox.y + lastBox.height).toBeLessThan(before!.y);
 
 	await page.evaluate(() => window.scrollTo(0, 0));
 	await save.click();
@@ -461,10 +463,10 @@ test('the Finish screen keeps its buttons at the bottom after a short workout', 
 	await page.getByRole('button', { name: 'Finish', exact: true }).click();
 	await expect(page.getByRole('list', { name: 'Exercises done' })).toBeVisible();
 
-	for (const name of ['Save workout', 'Save as routine', 'Discard workout']) {
+	for (const name of ['Save workout', 'Discard workout']) {
 		await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
 	}
-	// Only the page's own bottom padding is left below the last button, and nothing scrolls.
+	// Only the panel's own padding is left below the last button, and nothing scrolls.
 	const box = (await page.getByRole('button', { name: 'Discard workout' }).boundingBox())!;
 	const { height, scrollable } = await page.evaluate(() => ({
 		height: window.innerHeight,

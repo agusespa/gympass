@@ -1,4 +1,15 @@
-import { addExercise, addSet, exerciseMenu, exerciseOrder, expect, newWorkout, test, uid } from './helpers';
+import {
+	addExercise,
+	addSet,
+	exerciseMenu,
+	exerciseOrder,
+	expect,
+	fillSet,
+	finishWorkout,
+	newWorkout,
+	test,
+	uid
+} from './helpers';
 
 test('reorder exercises and build supersets', async ({ page }) => {
 	const id = uid();
@@ -29,8 +40,10 @@ test('reorder exercises and build supersets', async ({ page }) => {
 	await expect.poll(() => exerciseOrder(page)).toEqual([b, c, a]);
 	await expect(page.getByText('Superset', { exact: true })).toBeVisible();
 
-	// Saving as a routine keeps the superset.
-	await page.getByRole('button', { name: 'Finish', exact: true }).click();
+	// Saving as a routine, from the finished workout, keeps the superset.
+	await fillSet(page, a, 1, '60', '5');
+	await finishWorkout(page);
+	await page.getByRole('link', { name: new RegExp(`Order ${id}`) }).click();
 	await page.getByRole('button', { name: 'Save as routine' }).click();
 	await expect(page).toHaveURL(/\/routines\//);
 	await expect.poll(() => exerciseOrder(page)).toEqual([b, c, a]);

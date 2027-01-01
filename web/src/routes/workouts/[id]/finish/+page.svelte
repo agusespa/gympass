@@ -16,7 +16,7 @@
 	} from '#lib/repo.ts';
 	import { showToast } from '#lib/toast.svelte.ts';
 	import { plural, setLabel } from '#lib/format.ts';
-	import { liveWorkout, openAsRoutine } from '#lib/workout.svelte.ts';
+	import { liveWorkout } from '#lib/workout.svelte.ts';
 
 	const id = $derived(page.params.id ?? '');
 	const { workout, exercises } = liveWorkout(() => id);
@@ -58,6 +58,8 @@
 	});
 
 	let nothingLogged = $state<Modal>();
+	/** Height of the button panel, kept free at the end of the page so the list can scroll clear of it. */
+	let actionsHeight = $state(0);
 
 	/** No confirmation: the toast offers an undo instead. An empty workout asks first. */
 	async function save() {
@@ -91,66 +93,58 @@
 
 {#if workout.current}
 	{@const w = workout.current}
-	<div class="screen">
+	<div class="screen" style:--actions-height="{actionsHeight}px">
 		<TopBar title="Finish workout" fallback={`/workouts/${id}`} />
 
 		<div class="page-details">
 			<NameInput label="Workout name" value={w.name} onsave={(name) => updateWorkout(id, { name })} />
 		</div>
 
-		<div class="summary">
-			<dl class="stats">
-				<div>
-					<dt>Exercises</dt>
-					<dd>{totals.exercises}</dd>
-				</div>
-				<div>
-					<dt>Sets</dt>
-					<dd>{totals.sets}</dd>
-				</div>
-				<div>
-					<dt>Reps</dt>
-					<dd>{totals.reps}</dd>
-				</div>
-			</dl>
+		<dl class="stats">
+			<div>
+				<dt>Exercises</dt>
+				<dd>{totals.exercises}</dd>
+			</div>
+			<div>
+				<dt>Sets</dt>
+				<dd>{totals.sets}</dd>
+			</div>
+			<div>
+				<dt>Reps</dt>
+				<dd>{totals.reps}</dd>
+			</div>
+		</dl>
 
-			<!-- Above the list: Save is always in reach, so a warning further down could be missed. -->
-			{#if done.length > 0 && unchecked > 0}
-				<p class="muted unchecked" data-testid="unchecked">
-					{unchecked} unchecked {plural(unchecked, 'set')} won't count.
-				</p>
-			{/if}
+		<!-- Above the list: Save is always in reach, so a warning further down could be missed. -->
+		{#if done.length > 0 && unchecked > 0}
+			<p class="muted unchecked" data-testid="unchecked">
+				{unchecked} unchecked {plural(unchecked, 'set')} won't count.
+			</p>
+		{/if}
 
-			{#if done.length > 0}
-				<ul class="card exercises" aria-label="Exercises done">
-					{#each done as e (e.id)}
-						<li>
-							<span>{e.name}</span>
-							<span class="muted">{summary(e)}</span>
-						</li>
-					{/each}
-				</ul>
-			{:else if exercises.loaded}
-				<p class="muted empty">No sets checked off yet.</p>
-			{/if}
-		</div>
+		{#if done.length > 0}
+			<ul class="card exercises" aria-label="Exercises done">
+				{#each done as e (e.id)}
+					<li>
+						<span>{e.name}</span>
+						<span class="muted">{summary(e)}</span>
+					</li>
+				{/each}
+			</ul>
+		{:else if exercises.loaded}
+			<p class="muted empty">No sets checked off yet.</p>
+		{/if}
+	</div>
 
-		<!--
-			Floats at the bottom of the screen until the end of the list, then stays above the other choices.
-			With a short list, all of them sit at the bottom of the screen.
-		-->
-		<div class="save">
-			<button class="primary" onclick={save}>Save workout</button>
-		</div>
-		<div class="end-actions">
-			<button onclick={() => openAsRoutine(id)}>Save as routine</button>
-			<ConfirmButton
-				label="Discard workout"
-				confirmLabel="Discard"
-				message="Nothing from this workout will be saved."
-				onconfirm={discard}
-			/>
-		</div>
+	<!-- Fixed to the bottom of the screen: neither button moves as the list scrolls behind them. -->
+	<div class="actions" data-testid="finish-actions" bind:offsetHeight={actionsHeight}>
+		<button class="primary" onclick={save}>Save workout</button>
+		<ConfirmButton
+			label="Discard workout"
+			confirmLabel="Discard"
+			message="Nothing from this workout will be saved."
+			onconfirm={discard}
+		/>
 	</div>
 
 	<Modal
@@ -179,16 +173,9 @@
 {/if}
 
 <style>
-	/* Fills the screen inside the padding of <main> (see +layout.svelte), so a short list doesn't pull the buttons up. */
+	/* Room for the fixed buttons, less the bottom padding <main> already has (see +layout.svelte). */
 	.screen {
-		display: flex;
-		flex-direction: column;
-		min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 3rem);
-	}
-
-	/* Takes the spare height, above the buttons. */
-	.summary {
-		flex: 1 0 auto;
+		padding-bottom: max(0px, calc(var(--actions-height) - env(safe-area-inset-bottom) - 2rem));
 	}
 
 	.stats {
@@ -233,52 +220,21 @@
 		border-top: 1px solid var(--border);
 	}
 
-	.save {
-		--gap: calc(env(safe-area-inset-bottom) + 16px);
-		position: sticky;
-		bottom: var(--gap);
-		z-index: 1;
-		margin-top: 2.25rem;
-	}
-
-	/* The panel behind the buttons, edge to edge. This part floats with Save, down to the screen's edge. */
-	.save::before {
-		content: '';
-		position: absolute;
-		inset: -0.9rem -1rem calc(-1 * var(--gap));
-		z-index: -1;
-		background: var(--surface);
-		border-top: 1px solid var(--border);
-	}
-
-	.save button {
-		width: 100%;
-	}
-
-	/* Over the panel above, which reaches below the Save button. */
-	.end-actions {
-		position: relative;
-		z-index: 1;
+	/* As wide as <main>, edge to edge on a phone. */
+	.actions {
+		position: fixed;
+		inset: auto 0 0;
+		z-index: 10;
 		display: flex;
 		flex-direction: column;
-		align-items: center;
 		gap: 0.75rem;
-		margin-top: 0.75rem;
-	}
-
-	/* The rest of the panel, through the bottom padding of <main>. */
-	.end-actions::before {
-		content: '';
-		position: absolute;
-		inset: -0.75rem -1rem calc(-2rem - env(safe-area-inset-bottom));
-		z-index: -1;
+		max-width: 640px;
+		margin: 0 auto;
+		padding: 0.9rem 1rem calc(env(safe-area-inset-bottom) + 1rem);
 		background: var(--surface);
-		/* Covers any strip left below on iOS (see html in app.css); a shadow adds no scrolling. */
+		border-top: 1px solid var(--border);
+		/* Covers any strip left below on iOS (see html in app.css). */
 		box-shadow: 0 4rem var(--surface);
-	}
-
-	.end-actions > :global(button) {
-		width: 100%;
 	}
 
 	.empty {
