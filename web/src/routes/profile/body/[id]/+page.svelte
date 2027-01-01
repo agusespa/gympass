@@ -64,7 +64,7 @@
 </script>
 
 <TopBar title={id ? 'Check-in' : 'New check-in'} fallback="/profile/body">
-	<!-- Like a finished workout's date, under the back button. A new check-in is always today. -->
+	<!-- Under the back button. A new check-in is always today. -->
 	{#if id && existing.current}
 		<input class="date" type="date" aria-label="Check-in date" bind:value={date} max={today()} required />
 	{/if}

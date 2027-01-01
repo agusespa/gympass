@@ -96,6 +96,16 @@ export function duration(ms: number): string {
 	return h > 0 ? (m > 0 ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
 }
 
+/** "2026-11-14" → "14 Nov", or "14 Nov 2025" in another year, in the device locale. */
+export function compactDate(iso: string): string {
+	const date = parseIso(iso);
+	return date.toLocaleDateString(undefined, {
+		day: 'numeric',
+		month: 'short',
+		year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric'
+	});
+}
+
 /** "2026-11-09" → "9 Nov" in the device locale. */
 export function shortDate(iso: string): string {
 	return parseIso(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });

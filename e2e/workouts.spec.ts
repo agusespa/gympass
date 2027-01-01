@@ -138,14 +138,63 @@ test('rename a workout and change its date', async ({ page }) => {
 	await addExercise(page, 'Squat');
 	await fillSet(page, 'Squat', 1, '60', '5');
 
-	// Once finished, the date can be fixed from history.
+	// Once finished, name and date can be fixed from history, after tapping Edit.
 	await finishWorkout(page);
 	await page.getByRole('link', { name: new RegExp(`Legs day ${id}`) }).click();
+	await page.getByRole('button', { name: 'Edit', exact: true }).click();
 	await page.getByLabel('Workout date').fill('2026-01-02');
 	await page.getByLabel('Workout date').blur();
+	await setText(page.getByLabel('Workout name'), `Leg day ${id}`);
+	await page.getByRole('button', { name: 'Done', exact: true }).click();
+	await expect(page.getByRole('heading', { name: `Leg day ${id}` })).toBeVisible();
 	await page.reload();
-	await expect(page.getByLabel('Workout name')).toHaveValue(`Legs day ${id}`);
-	await expect(page.getByLabel('Workout date')).toHaveValue('2026-01-02');
+	await expect(page.getByRole('heading', { name: `Leg day ${id}` })).toBeVisible();
+	await expect(page.locator('time')).toHaveAttribute('datetime', '2026-01-02');
+});
+
+test('a finished workout is only to read until Edit is tapped', async ({ page }) => {
+	const id = uid();
+	const squat = 'Squat';
+	await newWorkout(page, `A rather long name for a leg day ${id}`);
+	await addExercise(page, squat);
+	await addSet(page, squat);
+	await fillSet(page, squat, 1, '60', '5');
+	await addExercise(page, 'Dip');
+	await finishWorkout(page);
+	await page.getByRole('link', { name: new RegExp(id) }).click();
+
+	// What was done, and nothing that was skipped.
+	const sets = exercise(page, squat).getByRole('listitem');
+	await expect(sets).toHaveText([/^1\s*60 kg × 5$/]);
+	await expect(exercise(page, 'Dip')).toHaveCount(0);
+	// Nothing to type in, check off or add.
+	await expect(page.locator('main').getByRole('textbox')).toHaveCount(0);
+	await expect(page.getByRole('button', { name: /^Complete set/ })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Exercise options' })).toHaveCount(0);
+
+	// Back, name, date and Edit share one line, without overlapping, even with a long name.
+	const edit = page.getByRole('button', { name: 'Edit', exact: true });
+	const boxes = await Promise.all(
+		[
+			page.getByRole('button', { name: 'Back', exact: true }),
+			page.getByRole('heading', { name: new RegExp(id) }),
+			page.locator('time'),
+			edit
+		].map(async (l) => (await l.boundingBox())!)
+	);
+	const middle = (b: (typeof boxes)[0]) => b.y + b.height / 2;
+	for (const [i, b] of boxes.entries()) {
+		expect(Math.abs(middle(b) - middle(boxes[0]))).toBeLessThan(2);
+		if (i > 0) expect(boxes[i - 1].x + boxes[i - 1].width).toBeLessThanOrEqual(b.x);
+	}
+
+	// Edit brings the editor back, skipped sets included; a fix shows in the summary.
+	await edit.click();
+	await expect(exercise(page, 'Dip')).toBeVisible();
+	await expect(exercise(page, squat).getByLabel('Weight set 2')).toBeVisible();
+	await setText(exercise(page, squat).getByLabel('Weight set 1'), '62,5');
+	await page.getByRole('button', { name: 'Done', exact: true }).click();
+	await expect(sets).toHaveText([/^1\s*62\.5 kg × 5$/]);
 });
 
 test('exercises are picked from the catalogue', async ({ page, request }) => {
@@ -238,7 +287,7 @@ test('a running workout takes over the app until it is finished', async ({ page,
 	await expect(page).toHaveURL('/');
 	await expect(page.getByRole('button', { name: 'Start empty workout' })).toBeVisible();
 	await page.goto(workoutUrl);
-	await expect(page.getByLabel('Workout name')).toHaveValue(`Arms ${id}`);
+	await expect(page.getByRole('heading', { name: `Arms ${id}` })).toBeVisible();
 	await expect(page.getByRole('timer')).toHaveCount(0);
 });
 

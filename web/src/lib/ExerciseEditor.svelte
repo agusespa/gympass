@@ -3,6 +3,7 @@
 	import { flip } from 'svelte/animate';
 	import { backOut } from 'svelte/easing';
 	import { fade, scale, slide, type SlideParams } from 'svelte/transition';
+	import { setTag, supersetColors } from './blocks';
 	import { motion } from './motion';
 	import { CATALOG, EQUIPMENT_LABEL } from './catalog';
 	import EquipmentIcon from './EquipmentIcon.svelte';
@@ -68,15 +69,7 @@
 
 	const blocks = $derived(toBlocks(exercises.current));
 
-	/** Superset colours (app.css), cycled so neighbouring supersets look different. */
-	const SUPERSET_COLORS = ['--superset', '--superset-2', '--superset-3'];
-	/** Each block's superset colour, or undefined for a single exercise. */
-	const supersetColor = $derived.by(() => {
-		let n = 0;
-		return blocks.map((b) =>
-			b.superset ? `var(${SUPERSET_COLORS[n++ % SUPERSET_COLORS.length]})` : undefined
-		);
-	});
+	const colors = $derived(supersetColors(blocks));
 
 	/** Finished exercises the user opened again. */
 	let expanded = $state<Record<string, boolean>>({});
@@ -135,12 +128,6 @@
 		picking = false;
 		query = '';
 		await addExercise(kind, parentId, exerciseId);
-	}
-
-	/** Position of a set among the exercise's sets of the same type (warm-up or working), 0-based. */
-	function nthOfType(ex: ExerciseView, i: number): number {
-		const warm = ex.sets[i].warmup;
-		return ex.sets.slice(0, i).filter((s) => s.warmup === warm).length;
 	}
 
 	/** Save a routine set's reps and max reps, and show what was kept (a max alone becomes the reps). */
@@ -250,7 +237,7 @@
 	<div
 		class:superset={block.superset}
 		class="block"
-		style:--ss={supersetColor[bi]}
+		style:--ss={colors[bi]}
 		in:slide={{ duration: rowMs() }}
 		out:slideOut={{ duration: rowMs() }}
 		animate:flip={{ duration: rowMs() }}
@@ -418,7 +405,7 @@
 											aria-label="Set {si + 1} type: {set.warmup ? 'warm-up' : 'normal'}"
 											aria-expanded={typeFor === set.id}
 											onclick={() => (typeFor = typeFor === set.id ? null : set.id)}
-											>{set.warmup ? 'W' : nthOfType(ex, si) + 1}</button
+											>{setTag(ex.sets, si)}</button
 										>
 										{#if typeFor === set.id}
 											<span class="type-menu" role="menu">

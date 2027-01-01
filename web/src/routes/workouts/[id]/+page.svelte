@@ -5,7 +5,8 @@
 	import ExerciseEditor from '#lib/ExerciseEditor.svelte';
 	import NameInput from '#lib/NameInput.svelte';
 	import TopBar from '#lib/TopBar.svelte';
-	import { elapsed } from '#lib/format.ts';
+	import WorkoutSummary from '#lib/WorkoutSummary.svelte';
+	import { compactDate, elapsed } from '#lib/format.ts';
 	import { allSetsDone, deleteWorkout, updateWorkout } from '#lib/repo.ts';
 	import { liveWorkout, openAsRoutine } from '#lib/workout.svelte.ts';
 
@@ -30,6 +31,9 @@
 		return () => clearInterval(timer);
 	});
 
+	/** The finished workout opened for editing; any other finished workout is only to read. */
+	let editingId = $state('');
+
 	async function remove() {
 		await deleteWorkout(id);
 		await goto('/profile');
@@ -39,40 +43,45 @@
 {#if workout.current}
 	{@const w = workout.current}
 	{@const running = w.finished_at == null}
-	<!-- A running workout is left by finishing or discarding it, not by going back. -->
-	<TopBar
-		fallback="/profile"
-		back={!running}
-		title={running ? elapsed(now - w.started_at) : ''}
-		titleLabel={running ? 'Elapsed time' : undefined}
-		progress={running ? setsDone : undefined}
-	>
-		{#snippet action()}
-			{#if running && exercises.current.length > 0}
-				<span class="progress" aria-label="{finished} of {exercises.current.length} exercises done">
-					<svg class="done-icon" viewBox="0 0 24 24" aria-hidden="true"
-						><circle cx="12" cy="12" r="8.5" /><path d="M8.5 12.2l2.4 2.4 4.6-4.8" /></svg
-					>{finished}/{exercises.current.length}
-				</span>
-			{/if}
-			{#if running}
-				<button class="primary finish" onclick={() => goto(`/workouts/${id}/finish`)}>Finish</button>
-			{/if}
-		{/snippet}
-		<!-- Running: the name comes first on the clock's row so the bar stays one line; a long name gets "…". -->
-		{#snippet lead()}
-			{#if running}
+	{@const editing = !running && editingId === id}
+	{#if running}
+		<!-- A running workout is left by finishing or discarding it, not by going back. -->
+		<TopBar
+			fallback="/profile"
+			back={false}
+			title={elapsed(now - w.started_at)}
+			titleLabel="Elapsed time"
+			progress={setsDone}
+		>
+			{#snippet action()}
+				{#if exercises.current.length > 0}
+					<span class="progress" aria-label="{finished} of {exercises.current.length} exercises done">
+						<svg class="done-icon" viewBox="0 0 24 24" aria-hidden="true"
+							><circle cx="12" cy="12" r="8.5" /><path d="M8.5 12.2l2.4 2.4 4.6-4.8" /></svg
+						>{finished}/{exercises.current.length}
+					</span>
+				{/if}
+				<button class="primary pill" onclick={() => goto(`/workouts/${id}/finish`)}>Finish</button>
+			{/snippet}
+			<!-- The name shares the row with the clock, so the bar stays one line; a long name gets "…". -->
+			{#snippet lead()}
 				<NameInput
 					compact
 					label="Workout name"
 					value={w.name}
 					onsave={(name) => updateWorkout(id, { name })}
 				/>
-			{/if}
-		{/snippet}
-		<!-- Finished: name and date under the back button. A running workout is always today. -->
-		{#if !running}
-			<NameInput compact label="Workout name" value={w.name} onsave={(name) => updateWorkout(id, { name })} />
+			{/snippet}
+		</TopBar>
+	{:else if editing}
+		<!-- Changes save as they are made, so Done only goes back to the summary. -->
+		<TopBar fallback="/profile" back={false} title="Edit workout">
+			{#snippet action()}
+				<button class="primary pill" onclick={() => (editingId = '')}>Done</button>
+			{/snippet}
+		</TopBar>
+		<div class="page-details">
+			<NameInput label="Workout name" value={w.name} onsave={(name) => updateWorkout(id, { name })} />
 			<input
 				class="date"
 				type="date"
@@ -82,15 +91,27 @@
 					if (e.currentTarget.value) updateWorkout(id, { date: e.currentTarget.value });
 				}}
 			/>
-		{/if}
-	</TopBar>
+		</div>
+	{:else}
+		<TopBar fallback="/profile">
+			{#snippet lead()}
+				<h1>{w.name}</h1>
+			{/snippet}
+			{#snippet action()}
+				<time datetime={w.date}>{compactDate(w.date)}</time>
+				<button class="pill" onclick={() => (editingId = id)}>Edit</button>
+			{/snippet}
+		</TopBar>
+	{/if}
 
-	{#key id}
-		<ExerciseEditor kind="workout" parentId={id} collapseDone={running} />
-	{/key}
-
-	<!-- A running workout is saved or discarded from the Finish screen. -->
-	{#if !running}
+	{#if running || editing}
+		{#key id}
+			<ExerciseEditor kind="workout" parentId={id} collapseDone={running} />
+		{/key}
+	{:else if exercises.loaded}
+		<div class="summary">
+			<WorkoutSummary exercises={exercises.current} />
+		</div>
 		<div class="row page-actions">
 			<button onclick={() => openAsRoutine(id)}>Save as routine</button>
 			<span class="spacer"></span>
@@ -109,16 +130,36 @@
 		margin-top: 0.4rem;
 	}
 
-	/* Styled like the clock beside it: same size, weight and icon. */
-	.progress {
+	/* Same size as the name in a running workout's bar (.page-name.compact). */
+	h1 {
+		margin: 0;
+		min-width: 0;
+		overflow: hidden;
+		font-size: 1.15rem;
+		font-weight: 600;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.summary {
+		margin-top: 1rem;
+	}
+
+	/* The quiet readouts in the bar are styled like the clock: same size, weight and icon. */
+	.progress,
+	time {
 		align-self: center;
-		display: flex;
-		align-items: center;
 		margin-right: 0.75rem;
 		color: var(--muted);
 		font-size: 0.95rem;
 		font-weight: 500;
 		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+
+	.progress {
+		display: flex;
+		align-items: center;
 	}
 
 	.done-icon {
@@ -129,7 +170,7 @@
 		stroke-width: 2.2;
 	}
 
-	.finish {
+	.pill {
 		min-height: 32px;
 		padding: 0 0.95rem;
 		border-radius: 999px;

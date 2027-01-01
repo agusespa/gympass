@@ -6,8 +6,8 @@
 	 * Sticky screen header with a back button; `fallback` is used when there is no history to go back to.
 	 * `action` renders on the right (e.g. a Finish button). `back={false}` hides the back button.
 	 * `progress` (0 to 1) draws a line that far along the bar's bottom edge.
-	 * `lead` sits before the title, taking the room left (e.g. a running workout's name before its clock).
-	 * Children render under the row, inside the bar, so they stay on screen too (e.g. a workout's name).
+	 * `lead` sits before the title, taking the room left (e.g. a workout's name before its clock or date).
+	 * Children render under the row, inside the bar, so they stay on screen too (e.g. a check-in's date).
 	 */
 	let {
 		title = '',
@@ -41,19 +41,22 @@
 		{#if lead}
 			<span class="lead">{@render lead()}</span>
 		{/if}
-		<!-- No whitespace around the text, so the timer reads exactly "0:42". -->
-		<span
-			class="title"
-			class:shrink={lead}
-			class:timer={!!titleLabel}
-			role={titleLabel ? 'timer' : undefined}
-			aria-label={titleLabel}
-			>{#if titleLabel && title}<svg class="clock" viewBox="0 0 24 24" aria-hidden="true"
-					><circle cx="12" cy="13.5" r="7.5" /><path
-						d="M12 13.5V10M10 2.5h4M12 2.5V6M18.5 6.5l1.5-1.5"
-					/></svg
-				>{/if}{title}</span
-		>
+		<!-- With a `lead` and no title, the lead gets the title's room too. -->
+		{#if title || !lead}
+			<!-- No whitespace around the text, so the timer reads exactly "0:42". -->
+			<span
+				class="title"
+				class:shrink={lead}
+				class:timer={!!titleLabel}
+				role={titleLabel ? 'timer' : undefined}
+				aria-label={titleLabel}
+				>{#if titleLabel && title}<svg class="clock" viewBox="0 0 24 24" aria-hidden="true"
+						><circle cx="12" cy="13.5" r="7.5" /><path
+							d="M12 13.5V10M10 2.5h4M12 2.5V6M18.5 6.5l1.5-1.5"
+						/></svg
+					>{/if}{title}</span
+			>
+		{/if}
 		{#if action}
 			<span class="action">{@render action()}</span>
 		{/if}
@@ -92,7 +95,7 @@
 		padding: 0 0 0.15rem;
 	}
 
-	/* Children that render nothing (e.g. a running workout's) leave no gap. */
+	/* Children that render nothing (e.g. a new check-in's) leave no gap. */
 	.below:empty {
 		display: none;
 	}
