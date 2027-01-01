@@ -59,10 +59,12 @@ test('going back to Profile keeps the day picked on the calendar', async ({ page
 	const day = page.locator(`[data-date="${date}"]`);
 	await day.click();
 	const session = page.getByRole('link', { name: 'Session 6' });
-	await session.scrollIntoViewIfNeeded();
-	const scrolled = await page.evaluate(() => scrollY);
-	expect(scrolled).toBeGreaterThan(100);
-	await session.click();
+	await expect(session).toBeVisible();
+	const scrolled = 300;
+	await page.evaluate((y) => scrollTo(0, y), scrolled);
+	await expect.poll(() => page.evaluate(() => scrollY)).toBe(scrolled);
+	// Not click(), which may scroll the page first.
+	await session.dispatchEvent('click');
 	await expect(page.getByRole('heading', { name: 'Session 6' })).toBeVisible();
 
 	await page.getByRole('button', { name: 'Back' }).click();
