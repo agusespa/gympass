@@ -6,7 +6,7 @@ A self-hosted, offline-first web app for logging gym workouts.
 
 - **Routines**: reusable templates with sets and rep ranges. Workouts start from the weights and reps of your last session.
 - **Workouts**: weight, reps and rest per set, with warm-ups, supersets and a live timer.
-- **Body measurements**: weight, body fat and circumferences, with trends.
+- **Body measurements**: weight, body fat and circumferences, with trends and a reminder when they get old.
 - **Offline-first**: your data lives on the phone and syncs to your server.
 - **Integrations**: an HTTP API and a webhook for automations, and MCP for AI assistants.
 

@@ -8,8 +8,8 @@ import {
 	newWorkout,
 	openApp,
 	pushChanges,
-	row,
 	serverData,
+	settingsRow,
 	test,
 	uid
 } from './helpers';
@@ -95,7 +95,7 @@ test('records of exercises done without weight or for time say so', async ({ pag
 
 test('weekly goal syncs and flags weeks that fall short', async ({ page, request }) => {
 	// Set on another device; the settings row is shared, so this test puts it back to Off.
-	await pushChanges(request, { settings: [{ ...row({ weekly_goal: 2 }), id: 'user' }] });
+	await pushChanges(request, { settings: [settingsRow({ weekly_goal: 2 })] });
 	await openApp(page, '/profile/settings');
 	const goal = page.getByTestId('weekly-goal');
 	await expect(goal).toHaveText('2');

@@ -3,14 +3,29 @@
 	import TopBar from '#lib/TopBar.svelte';
 	import { catalogExercise } from '#lib/catalog.ts';
 	import { today } from '#lib/dates.ts';
-	import { db, SYNCED_TABLES } from '#lib/db.ts';
-	import { MAX_WEEKLY_GOAL } from '#lib/limits.ts';
+	import { DEFAULT_SETTINGS, db, SYNCED_TABLES } from '#lib/db.ts';
+	import { MAX_HEIGHT_CM, MAX_WEEKLY_GOAL } from '#lib/limits.ts';
 	import { live } from '#lib/live.svelte.ts';
-	import { getWeeklyGoal, loadFinished, setWeeklyGoal } from '#lib/repo.ts';
+	import { parseMeasure } from '#lib/measurements.ts';
+	import { getSettings, loadFinished, updateSettings } from '#lib/repo.ts';
 	import { LAST_SYNCED_KEY, sync, syncNeedsAttention, syncNow, type SyncStatus } from '#lib/sync.svelte.ts';
 	import { getTheme, setTheme, type Theme } from '#lib/theme.ts';
 
-	const goal = live({ query: getWeeklyGoal, initial: 0 });
+	const settings = live({ query: getSettings, initial: DEFAULT_SETTINGS, name: 'settings' });
+	const goal = $derived(settings.current.weekly_goal);
+	const setWeeklyGoal = (weekly_goal: number) => updateSettings({ weekly_goal });
+
+	function saveHeight(input: HTMLInputElement) {
+		const height_cm = parseMeasure({ max: MAX_HEIGHT_CM }, input.value);
+		// Show what was understood, also when that is the height already saved.
+		input.value = height_cm ? String(height_cm) : '';
+		void updateSettings({ height_cm });
+	}
+
+	function saveBirthday(input: HTMLInputElement) {
+		// A half-typed or future date is not saved; clearing the field is.
+		if (input.validity.valid) void updateSettings({ birthday: input.value });
+	}
 
 	let theme = $state(getTheme());
 	const themes: { value: Theme; label: string }[] = [
@@ -143,6 +158,47 @@
 
 <TopBar fallback="/profile" title="Settings" />
 
+<h2 class="group">About you</h2>
+<div class="card rows">
+	<label class="row">
+		<span>Height (cm)</span>
+		<input
+			class="value"
+			inputmode="decimal"
+			autocomplete="off"
+			placeholder="Not set"
+			value={settings.current.height_cm || ''}
+			onchange={(e) => saveHeight(e.currentTarget)}
+		/>
+	</label>
+	<label class="row">
+		<span>Birthday</span>
+		<input
+			class="value"
+			type="date"
+			min="1900-01-01"
+			max={today()}
+			value={settings.current.birthday}
+			onchange={(e) => saveBirthday(e.currentTarget)}
+		/>
+	</label>
+</div>
+
+<h2 class="group">Reminders</h2>
+<div class="card rows">
+	<div class="row">
+		<span>Body measurements</span>
+		<button
+			class="switch"
+			role="switch"
+			aria-label="Body measurements"
+			aria-checked={settings.current.remind_measurements}
+			onclick={() => updateSettings({ remind_measurements: !settings.current.remind_measurements })}
+		></button>
+	</div>
+</div>
+<p class="muted note">Get an alert when your last measurements are over 30 days old.</p>
+
 <h2 class="group">Weekly goal</h2>
 <div class="card rows">
 	<div class="row">
@@ -150,14 +206,14 @@
 		<span class="stepper">
 			<button
 				aria-label="Fewer workouts per week"
-				disabled={goal.current <= 0}
-				onclick={() => setWeeklyGoal(goal.current - 1)}>−</button
+				disabled={goal <= 0}
+				onclick={() => setWeeklyGoal(goal - 1)}>−</button
 			>
-			<span class="goal" data-testid="weekly-goal">{goal.current || 'Off'}</span>
+			<span class="goal" data-testid="weekly-goal">{goal || 'Off'}</span>
 			<button
 				aria-label="More workouts per week"
-				disabled={goal.current >= MAX_WEEKLY_GOAL}
-				onclick={() => setWeeklyGoal(goal.current + 1)}>+</button
+				disabled={goal >= MAX_WEEKLY_GOAL}
+				onclick={() => setWeeklyGoal(goal + 1)}>+</button
 			>
 		</span>
 	</div>
@@ -288,6 +344,54 @@
 
 	.note.alert {
 		color: var(--text);
+	}
+
+	.value {
+		width: auto;
+		max-width: 11rem;
+		padding-right: 0;
+		border-color: transparent;
+		background: none;
+		text-align: right;
+	}
+
+	.switch {
+		position: relative;
+		flex: none;
+		width: 51px;
+		min-height: 31px;
+		padding: 0;
+		border-radius: 999px;
+		background: var(--bar-active);
+		transition: background 0.2s;
+	}
+
+	/* A 44px tall tap target. */
+	.switch::before {
+		content: '';
+		position: absolute;
+		inset: -7px 0;
+	}
+
+	.switch::after {
+		content: '';
+		position: absolute;
+		top: 2px;
+		left: 2px;
+		width: 27px;
+		height: 27px;
+		border-radius: 50%;
+		background: #ffffff;
+		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+		transition: transform 0.2s;
+	}
+
+	.switch[aria-checked='true'] {
+		background: var(--accent);
+	}
+
+	.switch[aria-checked='true']::after {
+		transform: translateX(20px);
 	}
 
 	.stepper {

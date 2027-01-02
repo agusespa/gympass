@@ -319,6 +319,15 @@ a.card:active {
 	background: var(--danger);
 }
 
+/* The profile has a reminder (reminders.ts). */
+.reminder-dot {
+	flex: none;
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	background: var(--accent);
+}
+
 .chart-card {
 	padding: 0.9rem 0.9rem 0.6rem;
 }

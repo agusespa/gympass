@@ -62,7 +62,7 @@ export function deltaLabel(m: Measure, delta: number): string {
 }
 
 /** A typed measurement (a decimal comma is fine), clamped to its bounds; 0 when blank or unreadable. */
-export function parseMeasure(m: Measure, s: string): number {
+export function parseMeasure(m: Pick<Measure, 'max'>, s: string): number {
 	const n = parseFloat(s.replace(',', '.'));
 	return Number.isFinite(n) && n > 0 ? Math.min(m.max, Math.round(n * 100) / 100) : 0;
 }

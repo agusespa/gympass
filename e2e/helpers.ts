@@ -71,6 +71,20 @@ export function row<T extends object>(fields: T) {
 	return { id: crypto.randomUUID(), updated_at: Date.now(), deleted: false, ...fields };
 }
 
+/** The settings row, as another device would sync it. */
+export function settingsRow(fields: object) {
+	return {
+		...row({
+			weekly_goal: 0,
+			height_cm: 0,
+			birthday: '',
+			remind_measurements: true,
+			...fields
+		}),
+		id: 'user'
+	};
+}
+
 /** The rows of a finished workout with one exercise, every set checked off. */
 export function finishedWorkout(
 	name: string,

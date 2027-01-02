@@ -103,7 +103,23 @@ export interface Measurement extends Synced {
 export interface Settings extends Synced {
 	/** Workouts per week to aim for, 0 for no goal. */
 	weekly_goal: number;
+	/** 0 when not filled in. */
+	height_cm: number;
+	/** YYYY-MM-DD, or '' when not filled in. */
+	birthday: string;
+	/** Remind when the last body measurements are old (reminders.ts). */
+	remind_measurements: boolean;
 }
+
+export type SettingsValues = Omit<Settings, keyof Synced>;
+
+/** What applies until the user changes a setting. */
+export const DEFAULT_SETTINGS: SettingsValues = {
+	weekly_goal: 0,
+	height_cm: 0,
+	birthday: '',
+	remind_measurements: true
+};
 
 /** Mirrors SettingsID in internal/store/schema.go. */
 export const SETTINGS_ID = 'user';

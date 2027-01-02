@@ -5,8 +5,13 @@
 	import { onMount } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import { motion, reduceMotion } from '#lib/motion.ts';
+	import { today } from '#lib/dates.ts';
+	import { DEFAULT_SETTINGS, type Measurement } from '#lib/db.ts';
 	import { installErrorToasts } from '#lib/errors.ts';
+	import { live } from '#lib/live.svelte.ts';
 	import PullToRefresh from '#lib/PullToRefresh.svelte';
+	import { dueReminders } from '#lib/reminders.ts';
+	import { getSettings, listMeasurements } from '#lib/repo.ts';
 	import { startSync, syncNeedsAttention } from '#lib/sync.svelte.ts';
 	import { dismissToast, runToastAction, toast } from '#lib/toast.svelte.ts';
 	import type { LayoutProps } from './$types';
@@ -28,6 +33,16 @@
 	const onProfile = $derived(page.url.pathname.startsWith('/profile'));
 	/** Tabs show only on the two tab screens; workout and routine screens use their back button. */
 	const showTabs = $derived(TABS.includes(page.url.pathname));
+
+	const settings = live({ query: getSettings, initial: DEFAULT_SETTINGS, name: 'settings' });
+	const checkIns = live({ query: listMeasurements, initial: [] as Measurement[], name: 'check-ins' });
+	const reminding = $derived(
+		// Reading showTabs looks at the date again on coming back to a tab: the app can stay open for days.
+		showTabs &&
+			settings.loaded &&
+			checkIns.loaded &&
+			dueReminders(settings.current, checkIns.current, today()).length > 0
+	);
 
 	// Switching tabs slides the page toward the tab that was tapped (Safari 18+, Chrome);
 	// browsers without view transitions just switch.
@@ -106,6 +121,8 @@
 			{#if syncNeedsAttention()}
 				<!-- Sync needs a look; Settings (under Profile) says why. -->
 				<span class="sync-dot" data-testid="sync-badge" aria-hidden="true"></span>
+			{:else if reminding}
+				<span class="reminder-dot" data-testid="reminder-badge" aria-hidden="true"></span>
 			{/if}
 			<span>Profile</span>
 		</a>
@@ -222,7 +239,8 @@
 	}
 
 	/* viewBox is cropped to the drawing so padding alone sets the spacing. */
-	.sync-dot {
+	.sync-dot,
+	.reminder-dot {
 		position: absolute;
 		top: 6px;
 		left: calc(50% + 9px);

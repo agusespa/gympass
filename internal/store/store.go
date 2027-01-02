@@ -292,13 +292,16 @@ func (t *table) args(r Row, now int64) ([]any, error) {
 
 func convert(c column, v any) (any, error) {
 	switch c.typ {
-	case colText, colDate:
+	case colText, colDate, colDateEmpty:
 		s, ok := v.(string)
 		if !ok || utf8.RuneCountInString(s) > maxTextLen {
 			return nil, fmt.Errorf("%s must be a string of at most %d characters", c.name, maxTextLen)
 		}
 		if c.typ == colDate && !dateRe.MatchString(s) {
 			return nil, fmt.Errorf("%s must be YYYY-MM-DD", c.name)
+		}
+		if c.typ == colDateEmpty && s != "" && !dateRe.MatchString(s) {
+			return nil, fmt.Errorf("%s must be empty or YYYY-MM-DD", c.name)
 		}
 		return s, nil
 	case colRef, colRefNull:

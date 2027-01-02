@@ -10,15 +10,16 @@ import (
 type colType int
 
 const (
-	colText     colType = iota // string of at most maxTextLen characters
-	colDate                    // YYYY-MM-DD
-	colRef                     // id of another row
-	colRefNull                 // id of another row, or null
-	colInt                     // integer from 0 to column.max
-	colTime                    // ms timestamp
-	colTimeNull                // ms timestamp, or null when not set
-	colNum                     // number from 0 to column.max
-	colPosition                // any finite number; orders siblings
+	colText      colType = iota // string of at most maxTextLen characters
+	colDate                     // YYYY-MM-DD
+	colDateEmpty                // YYYY-MM-DD, or "" when not set
+	colRef                      // id of another row
+	colRefNull                  // id of another row, or null
+	colInt                      // integer from 0 to column.max
+	colTime                     // ms timestamp
+	colTimeNull                 // ms timestamp, or null when not set
+	colNum                      // number from 0 to column.max
+	colPosition                 // any finite number; orders siblings
 	colBool
 )
 
@@ -36,6 +37,7 @@ const (
 	maxBodyWeightKg    = 1000
 	maxBodyFatPct      = 100
 	maxCircumferenceCm = 500
+	maxHeightCm        = 300
 	// SettingsID is the id of the only settings row.
 	SettingsID = "user"
 )
@@ -116,6 +118,10 @@ var tables = []table{
 	// workouts per week, 0 for no goal.
 	{name: "settings", cols: []column{
 		{name: "weekly_goal", typ: colInt, max: maxWeeklyGoal},
+		{name: "height_cm", typ: colNum, max: maxHeightCm}, // 0 when not set
+		{name: "birthday", typ: colDateEmpty},
+		// Whether the app reminds the user of old measurements.
+		{name: "remind_measurements", typ: colBool},
 	}, id: SettingsID},
 }
 

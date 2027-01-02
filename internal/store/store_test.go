@@ -148,6 +148,29 @@ func TestCursorAheadResendsAll(t *testing.T) {
 	}
 }
 
+func settingsRow(updatedAt int64) Row {
+	return Row{
+		"id": SettingsID, "updated_at": updatedAt, "deleted": false, "weekly_goal": int64(3),
+		"height_cm": 180.5, "birthday": "1990-01-07", "remind_measurements": false,
+	}
+}
+
+// Settings come back as sent, and the birthday can be cleared again.
+func TestSettingsRoundTrip(t *testing.T) {
+	s := openTest(t)
+	cleared := settingsRow(2)
+	cleared["birthday"] = ""
+	for _, want := range []Row{settingsRow(1), cleared} {
+		_, out, rejected, err := s.Sync(context.Background(), 0, map[string][]Row{"settings": {want}})
+		if err != nil || len(rejected) != 0 {
+			t.Fatalf("rejected %v, err %v", rejected, err)
+		}
+		if len(out["settings"]) != 1 || fmt.Sprint(out["settings"][0]) != fmt.Sprint(want) {
+			t.Fatalf("settings = %v, want %v", out["settings"], want)
+		}
+	}
+}
+
 func TestValidation(t *testing.T) {
 	s := openTest(t)
 	ctx := context.Background()
@@ -158,6 +181,11 @@ func TestValidation(t *testing.T) {
 	}
 	set := func(k string, v any) Row {
 		r := setRow("s", "e", 1, 1, 1)
+		r[k] = v
+		return r
+	}
+	settings := func(k string, v any) Row {
+		r := settingsRow(1)
 		r[k] = v
 		return r
 	}
@@ -187,8 +215,10 @@ func TestValidation(t *testing.T) {
 		{"negative rest", map[string][]Row{"sets": {set("rest_seconds", int64(-1))}}},
 		{"string weight", map[string][]Row{"sets": {set("weight_kg", "1")}}},
 		{"missing exercise", map[string][]Row{"workout_exercises": {{"id": "e", "updated_at": int64(1), "deleted": false, "workout_id": "w", "exercise_id": "", "position": 1.0, "superset_id": nil}}}},
-		{"settings id", map[string][]Row{"settings": {{"id": "other", "updated_at": int64(1), "deleted": false, "weekly_goal": int64(3)}}}},
-		{"weekly goal too high", map[string][]Row{"settings": {{"id": SettingsID, "updated_at": int64(1), "deleted": false, "weekly_goal": int64(8)}}}},
+		{"settings id", map[string][]Row{"settings": {settings("id", "other")}}},
+		{"weekly goal too high", map[string][]Row{"settings": {settings("weekly_goal", int64(8))}}},
+		{"height too high", map[string][]Row{"settings": {settings("height_cm", 301.0)}}},
+		{"bad birthday", map[string][]Row{"settings": {settings("birthday", "7/1/1990")}}},
 	}
 	for _, tc := range bad {
 		t.Run(tc.name, func(t *testing.T) {

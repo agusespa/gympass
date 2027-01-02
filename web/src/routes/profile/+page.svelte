@@ -5,12 +5,13 @@
 
 <script lang="ts">
 	import { navigating } from '$app/state';
-	import type { Measurement, Workout } from '#lib/db.ts';
+	import { DEFAULT_SETTINGS, type Measurement, type Workout } from '#lib/db.ts';
 	import { addDays, isoDate, parseIso, today } from '#lib/dates.ts';
 	import { duration, kg1, longDate, plural, setLabel, shortDate } from '#lib/format.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { deltaLabel, latest, measureLabel, type MeasureKey } from '#lib/measurements.ts';
-	import { getWeeklyGoal, listMeasurements, listWorkouts } from '#lib/repo.ts';
+	import { dueReminders } from '#lib/reminders.ts';
+	import { getSettings, listMeasurements, listWorkouts } from '#lib/repo.ts';
 	import {
 		behindGoal,
 		bestSet,
@@ -32,7 +33,8 @@
 		initial: { workoutDates: [], performances: [] } as History,
 		name: 'history'
 	});
-	const goal = live({ query: getWeeklyGoal, initial: 0, name: 'goal' });
+	const settings = live({ query: getSettings, initial: DEFAULT_SETTINGS, name: 'settings' });
+	const goal = $derived(settings.current.weekly_goal);
 	const checkIns = live({ query: listMeasurements, initial: [] as Measurement[], name: 'check-ins' });
 	/** The Body card's measurements, those of them ever logged. */
 	const CARD: MeasureKey[] = ['weight_kg', 'waist_cm'];
@@ -40,9 +42,12 @@
 	const lastCheckIn = $derived(checkIns.current.at(-1)?.date);
 
 	const todayIso = today();
-	const stats = $derived(summary(history.current, todayIso, goal.current));
-	const goalMet = $derived(goal.current > 0 && stats.thisWeek >= goal.current);
-	const behind = $derived(goal.current > 0 && behindGoal(stats.thisWeek, goal.current, todayIso));
+	const reminders = $derived(
+		settings.loaded && checkIns.loaded ? dueReminders(settings.current, checkIns.current, todayIso) : []
+	);
+	const stats = $derived(summary(history.current, todayIso, goal));
+	const goalMet = $derived(goal > 0 && stats.thisWeek >= goal);
+	const behind = $derived(goal > 0 && behindGoal(stats.thisWeek, goal, todayIso));
 	const weeks = $derived(weekly(history.current, todayIso));
 	const exercises = $derived(exerciseStats(history.current));
 	const records = $derived(recentRecords(exercises, todayIso).slice(0, 5));
@@ -118,11 +123,28 @@
 	</a>
 </div>
 
+{#if reminders.length > 0}
+	<ul class="card list" aria-label="Reminders">
+		{#each reminders as r (r.href)}
+			<li>
+				<a href={r.href}>
+					<span class="reminder-dot" aria-hidden="true"></span>
+					<span class="row-main">
+						<strong>{r.title}</strong>
+						<span class="muted">{r.detail}</span>
+					</span>
+					<svg class="row-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+				</a>
+			</li>
+		{/each}
+	</ul>
+{/if}
+
 <dl class="stats" aria-label="Summary">
 	<div>
 		<dt>This week</dt>
 		<dd data-testid="stat-week" class:met={goalMet} class:behind>
-			{stats.thisWeek}{#if goal.current}<span class="of"> / {goal.current}</span>{/if}
+			{stats.thisWeek}{#if goal}<span class="of"> / {goal}</span>{/if}
 		</dd>
 	</div>
 	<div>
@@ -191,7 +213,7 @@
 {/each}
 
 <h2 class="section-title">Weekly workouts</h2>
-<WeeklyChart {weeks} goal={goal.current} />
+<WeeklyChart {weeks} {goal} />
 
 <h2 class="section-title">Body</h2>
 <a class="card body" href="/profile/body">

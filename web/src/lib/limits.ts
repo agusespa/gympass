@@ -7,3 +7,4 @@ export const MAX_WEEKLY_GOAL = 7;
 export const MAX_BODY_WEIGHT_KG = 1000;
 export const MAX_BODY_FAT_PCT = 100;
 export const MAX_CIRCUMFERENCE_CM = 500;
+export const MAX_HEIGHT_CM = 300;

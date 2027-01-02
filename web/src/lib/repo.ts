@@ -7,6 +7,7 @@ import { catalogExercise, type Equipment } from './catalog';
 import {
 	db,
 	DEFAULT_REST_SECONDS,
+	DEFAULT_SETTINGS,
 	DRAFT_TABLES,
 	SETTINGS_ID,
 	SYNCED_TABLES,
@@ -15,13 +16,21 @@ import {
 	type Routine,
 	type SetRow,
 	type Settings,
+	type SettingsValues,
 	type Synced,
 	type Workout,
 	type WorkoutExercise,
 	type WorkoutSet
 } from './db';
 import { today } from './dates';
-import { MAX_DURATION_SECONDS, MAX_REPS, MAX_TEXT_LEN, MAX_WEEKLY_GOAL, MAX_WEIGHT_KG } from './limits';
+import {
+	MAX_DURATION_SECONDS,
+	MAX_HEIGHT_CM,
+	MAX_REPS,
+	MAX_TEXT_LEN,
+	MAX_WEEKLY_GOAL,
+	MAX_WEIGHT_KG
+} from './limits';
 import { MEASURES, type MeasureKey } from './measurements';
 import { progression, type Progression } from './progression';
 
@@ -914,12 +923,16 @@ export async function deleteMeasurement(id: string) {
 
 // ---------- settings ----------
 
-/** Workouts per week to aim for, 0 for no goal. */
-export async function getWeeklyGoal(): Promise<number> {
-	return (await getLive<Settings>(db.settings, SETTINGS_ID))?.weekly_goal ?? 0;
+export async function getSettings(): Promise<SettingsValues> {
+	return { ...DEFAULT_SETTINGS, ...(await getLive<Settings>(db.settings, SETTINGS_ID)) };
 }
 
-export function setWeeklyGoal(goal: number) {
-	const weekly_goal = Math.round(clamp(goal, MAX_WEEKLY_GOAL));
-	return write(() => db.settings.put(keyed(SETTINGS_ID, { weekly_goal })));
+/** Change some settings, keeping the rest. */
+export function updateSettings(changes: Partial<SettingsValues>) {
+	return write(async () => {
+		const next = { ...(await getSettings()), ...changes };
+		next.weekly_goal = Math.round(clamp(next.weekly_goal, MAX_WEEKLY_GOAL));
+		next.height_cm = clamp(next.height_cm, MAX_HEIGHT_CM);
+		await db.settings.put(keyed(SETTINGS_ID, next));
+	});
 }
