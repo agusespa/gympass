@@ -1,4 +1,4 @@
-import { parseIso } from './dates';
+import { addDays, parseIso } from './dates';
 import { MAX_DURATION_SECONDS, MAX_REPS, MAX_WEIGHT_KG } from './limits';
 
 /** 82.5 → "82.5", 80 → "80". */
@@ -104,6 +104,14 @@ export function compactDate(iso: string): string {
 		month: 'short',
 		year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric'
 	});
+}
+
+/** How long before today a date was: "Today", "Yesterday", "5 days ago", then "3 weeks ago". */
+export function agoLabel(iso: string, today: string): string {
+	if (iso >= today) return 'Today';
+	if (iso === addDays(today, -1)) return 'Yesterday';
+	const days = Math.round((parseIso(today).getTime() - parseIso(iso).getTime()) / 86_400_000);
+	return days < 14 ? `${days} days ago` : `${Math.floor(days / 7)} weeks ago`;
 }
 
 /** "2026-11-09" → "9 Nov" in the device locale. */

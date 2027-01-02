@@ -6,8 +6,12 @@ import {
 	expect,
 	fillSet,
 	finishWorkout,
+	isoDaysAgo,
 	newRoutine,
 	newWorkout,
+	openApp,
+	pushChanges,
+	row,
 	saveRoutine,
 	serverData,
 	setText,
@@ -234,4 +238,39 @@ test('a new routine exists only once it is saved', async ({ page }) => {
 	const dialog = page.getByRole('dialog', { name: 'Save changes?' });
 	await dialog.getByRole('button', { name: 'Discard' }).click();
 	await expect(page.getByText('No routines yet')).toBeVisible();
+});
+
+test('a routine card shows how often it was trained', async ({ page, request }) => {
+	const now = Date.now();
+	const id = uid();
+	const workout = (name: string, daysAgo: number) =>
+		row({ name, date: isoDaysAgo(daysAgo), started_at: now, finished_at: now });
+	const routine = (name: string) => row({ name, split: '', split_name: '' });
+	await pushChanges(request, {
+		routines: ['Push', 'Pull', 'Legs'].map((name) => routine(`${name} ${id}`)),
+		workouts: [
+			// 27 days ago is the first day of the last 4 weeks; 28 is too old to count.
+			...[0, 7, 14, 27, 28].map((n) => workout(`Push ${id}`, n)),
+			workout(`Pull ${id}`, 7),
+			workout(`Other ${id}`, 7)
+		]
+	});
+
+	await openApp(page);
+	const card = (name: string) => page.getByRole('listitem').filter({ hasText: `${name} ${id}` });
+	/** How much of its bar a routine fills. */
+	const fill = (name: string) =>
+		card(name)
+			.locator('.bar span')
+			.evaluate((el) => (el as HTMLElement).style.width);
+	await expect(card('Push')).toContainText('4 sessions in the last 4 weeks');
+	await expect(card('Push')).toContainText('1× a week');
+	await expect(card('Push')).toContainText('Today');
+	expect(await fill('Push')).toBe('100%');
+	// Drawn relative to the most trained routine.
+	await expect(card('Pull')).toContainText('1 session in the last 4 weeks');
+	await expect(card('Pull')).toContainText('7 days ago');
+	expect(await fill('Pull')).toBe('25%');
+	await expect(card('Legs')).toContainText('Not trained yet');
+	expect(await fill('Legs')).toBe('0%');
 });

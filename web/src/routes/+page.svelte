@@ -1,7 +1,8 @@
 <script lang="ts">
 	import type { Workout } from '#lib/db.ts';
 	import { goto } from '$app/navigation';
-	import { plural } from '#lib/format.ts';
+	import { addDays, today } from '#lib/dates.ts';
+	import { agoLabel, plural } from '#lib/format.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import RoutineIcon from '#lib/RoutineIcon.svelte';
 	import { splitLabel } from '#lib/splits.ts';
@@ -22,6 +23,21 @@
 		day: 'numeric',
 		month: 'short'
 	});
+
+	const todayIso = today();
+	/** Whole weeks, so routines kept to fixed weekdays compare fairly. */
+	const WEEKS = 4;
+	const since = addDays(todayIso, 1 - WEEKS * 7);
+	/** Each routine with its sessions in the last WEEKS weeks and the date of the last one ever. */
+	const cards = $derived(
+		routines.current.map((r) => ({
+			...r,
+			sessions: r.workoutDates.filter((d) => d >= since && d <= todayIso).length,
+			last: r.workoutDates.reduce((a, d) => (d > a ? d : a), '')
+		}))
+	);
+	/** The most trained routine fills its bar; the others are drawn relative to it. */
+	const most = $derived(Math.max(1, ...cards.map((c) => c.sessions)));
 
 	/** Stable hue per routine name, so each routine keeps its colour. */
 	function hue(name: string): number {
@@ -78,32 +94,51 @@
 	</button>
 {:else}
 	<ul class="routines">
-		{#each routines.current as r (r.id)}
+		{#each cards as r (r.id)}
 			<li style="--h: {hue(r.name)}">
-				<a href="/routines/{r.id}">
-					<span class="avatar" aria-hidden="true"><RoutineIcon split={r.split} /></span>
-					<span class="info">
-						<span class="name">{r.name}</span>
-						<span class="meta">
-							{#if splitLabel(r.split, r.split_name)}{splitLabel(r.split, r.split_name)} ·
-							{/if}
-							{#if r.exercise_count > 0}
-								<b>{r.exercise_count}</b>
-								{plural(r.exercise_count, 'exercise')}
-							{:else}
-								No exercises yet
-							{/if}
+				<div class="top">
+					<a href="/routines/{r.id}">
+						<span class="avatar" aria-hidden="true"><RoutineIcon split={r.split} /></span>
+						<span class="info">
+							<span class="name">{r.name}</span>
+							<span class="meta">
+								{#if splitLabel(r.split, r.split_name)}{splitLabel(r.split, r.split_name)} ·
+								{/if}
+								{#if r.exercise_count > 0}
+									<b>{r.exercise_count}</b>
+									{plural(r.exercise_count, 'exercise')}
+								{:else}
+									No exercises yet
+								{/if}
+							</span>
 						</span>
-					</span>
-				</a>
-				<button class="edit" aria-label="Edit {r.name}" onclick={() => goto(`/routines/${r.id}`)}>
-					<svg viewBox="0 0 24 24" aria-hidden="true"
-						><path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg
-					>
-				</button>
-				<button class="play" aria-label="Start {r.name}" disabled={busy} onclick={() => start(r.id)}>
-					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
-				</button>
+					</a>
+					<button class="edit" aria-label="Edit {r.name}" onclick={() => goto(`/routines/${r.id}`)}>
+						<svg viewBox="0 0 24 24" aria-hidden="true"
+							><path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></svg
+						>
+					</button>
+				</div>
+				<div class="bar" aria-hidden="true"><span style:width="{(r.sessions / most) * 100}%"></span></div>
+				<p class="sessions">{r.sessions} {plural(r.sessions, 'session')} in the last {WEEKS} weeks</p>
+				<div class="bottom">
+					{#if r.last}
+						<span class="stat">
+							<strong>{(Math.round((r.sessions / WEEKS) * 10) / 10).toLocaleString()}×</strong>
+							<span>a week</span>
+						</span>
+						<span class="stat">
+							<strong>{agoLabel(r.last, todayIso)}</strong>
+							<span>Last trained</span>
+						</span>
+					{:else}
+						<span class="stat"><span>Not trained yet</span></span>
+					{/if}
+					<button class="play" aria-label="Start {r.name}" disabled={busy} onclick={() => start(r.id)}>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+						Start
+					</button>
+				</div>
 			</li>
 		{/each}
 	</ul>
@@ -193,16 +228,25 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 0.5rem;
+		gap: 0.8rem;
 	}
 
 	.routines li {
+		--tint: hsl(var(--h) 65% 42%);
+		padding: 1rem;
+		border-radius: 20px;
+		background: linear-gradient(160deg, hsl(var(--h) 70% 55% / 0.16), transparent 55%), var(--surface);
+	}
+
+	:global(:root[data-theme='dark']) .routines li {
+		--tint: hsl(var(--h) 75% 68%);
+	}
+
+	.top {
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
-		padding: 0.7rem 0.7rem 0.7rem 0.8rem;
-		border-radius: 16px;
-		background: var(--surface);
+		margin-bottom: 1rem;
 	}
 
 	.routines a {
@@ -210,7 +254,7 @@
 		min-width: 0;
 		display: flex;
 		align-items: center;
-		gap: 0.75rem;
+		gap: 0.85rem;
 		color: inherit;
 	}
 
@@ -218,12 +262,12 @@
 		flex-shrink: 0;
 		display: grid;
 		place-items: center;
-		width: 46px;
-		height: 46px;
-		border-radius: 13px;
-		background: hsl(var(--h) 70% 55% / 0.18);
-		color: hsl(var(--h) 75% 60%);
-		padding: 5px;
+		width: 60px;
+		height: 60px;
+		border-radius: 17px;
+		background: hsl(var(--h) 70% 55% / 0.2);
+		color: var(--tint);
+		padding: 6px;
 	}
 
 	.info {
@@ -233,15 +277,16 @@
 	}
 
 	.name {
-		font-size: 0.98rem;
-		font-weight: 600;
+		font-size: 1.2rem;
+		font-weight: 700;
+		letter-spacing: -0.01em;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 
 	.meta {
-		font-size: 0.8rem;
+		font-size: 0.85rem;
 		color: var(--muted);
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -253,28 +298,71 @@
 		font-weight: 600;
 	}
 
+	.bar {
+		height: 12px;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--muted) 18%, transparent);
+		overflow: hidden;
+	}
+
+	.bar span {
+		display: block;
+		height: 100%;
+		border-radius: 999px;
+		background: var(--tint);
+		transition: width 0.3s ease;
+	}
+
+	.sessions {
+		margin: 0.4rem 0 0;
+		font-size: 0.75rem;
+		color: var(--muted);
+	}
+
+	/* Start goes on a line of its own where a narrow phone has no room for it. */
+	.bottom {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.6rem 1.1rem;
+		margin-top: 0.9rem;
+	}
+
+	.stat {
+		display: flex;
+		flex-direction: column;
+		font-size: 0.75rem;
+		line-height: 1.3;
+		color: var(--muted);
+		white-space: nowrap;
+	}
+
+	.stat strong {
+		font-size: 1rem;
+		font-weight: 700;
+		color: var(--text);
+	}
+
 	.edit,
 	.play {
 		flex-shrink: 0;
-		display: grid;
-		place-items: center;
-		width: 44px;
-		height: 44px;
 		min-height: 0;
+		height: 44px;
 		padding: 0;
-		border-radius: 50%;
-		background: var(--accent);
-		color: var(--accent-text);
 		transition: transform 0.12s;
 	}
 
 	.edit:active,
 	.play:active {
-		transform: scale(0.92);
+		transform: scale(0.94);
 	}
 
 	/* Secondary to Start: tinted, not filled. */
 	.edit {
+		display: grid;
+		place-items: center;
+		width: 44px;
+		border-radius: 50%;
 		background: color-mix(in srgb, var(--accent) 15%, transparent);
 		color: var(--accent);
 	}
@@ -285,12 +373,23 @@
 		stroke-width: 2;
 	}
 
+	.play {
+		display: flex;
+		align-items: center;
+		gap: 0.3rem;
+		margin-left: auto;
+		padding: 0 1.15rem 0 0.9rem;
+		border-radius: 999px;
+		background: var(--accent);
+		color: var(--accent-text);
+		font-weight: 600;
+	}
+
 	.play svg {
-		width: 20px;
-		height: 20px;
+		width: 18px;
+		height: 18px;
 		fill: currentColor;
 		stroke-width: 1.5;
-		margin-left: 2px;
 	}
 
 	/* Full-width, so it reads as a real action rather than a footnote. */

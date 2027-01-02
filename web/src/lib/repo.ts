@@ -293,6 +293,8 @@ export async function deleteWorkout(id: string) {
 
 export interface RoutineSummary extends Routine {
 	exercise_count: number;
+	/** Dates of the finished workouts with the routine's name, which those started from it get. */
+	workoutDates: string[];
 }
 
 export async function listRoutines(): Promise<RoutineSummary[]> {
@@ -301,7 +303,18 @@ export async function listRoutines(): Promise<RoutineSummary[]> {
 	for (const e of live(await db.routine_exercises.toArray())) {
 		counts.set(e.routine_id, (counts.get(e.routine_id) ?? 0) + 1);
 	}
-	return routines.map((r) => ({ ...r, exercise_count: counts.get(r.id) ?? 0 }));
+	const dates = new Map<string, string[]>();
+	for (const w of await listWorkouts()) {
+		if (w.finished_at == null) continue;
+		const list = dates.get(w.name);
+		if (list) list.push(w.date);
+		else dates.set(w.name, [w.date]);
+	}
+	return routines.map((r) => ({
+		...r,
+		exercise_count: counts.get(r.id) ?? 0,
+		workoutDates: dates.get(r.name) ?? []
+	}));
 }
 
 function getRoutine(id: string): Promise<Routine | undefined> {
