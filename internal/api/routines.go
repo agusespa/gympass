@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 
@@ -12,9 +11,8 @@ import (
 const defaultRestSeconds = 120
 
 // routineInput is the body of POST /api/routines and PUT /api/routines/{id}.
-// Unknown fields are rejected so a misspelt field fails loudly instead of
-// being dropped. The jsonschema tags describe the MCP tools' input; fields
-// without omitempty are required there.
+// The jsonschema tags describe the MCP tools' input; fields without omitempty
+// are required there.
 type routineInput struct {
 	ID        string          `json:"id,omitempty"`
 	Name      string          `json:"name"`
@@ -40,10 +38,10 @@ type setInput struct {
 	RestSeconds *int64 `json:"rest_seconds,omitempty" jsonschema:"rest after the set in seconds, 0 to 3600; defaults to 120"`
 	// DurationSeconds plans a timed set instead of reps.
 	DurationSeconds *int64 `json:"duration_seconds,omitempty" jsonschema:"planned length in seconds for a timed exercise such as a dead hang or plank, 0 to 36000; use instead of reps"`
-	// RepMax makes reps the bottom of a rep range.
 	// RepMin is returned when reading a routine, so it is accepted back but
 	// ignored: a range starts at reps.
 	RepMin *int64 `json:"rep_min,omitempty" jsonschema:"ignored; returned when reading a routine, the range starts at reps"`
+	// RepMax makes reps the bottom of a rep range.
 	RepMax *int64 `json:"rep_max,omitempty" jsonschema:"top of a target rep range, with reps as the bottom (reps 8 and rep_max 12 plan 8 to 12 reps); leave out for a fixed rep count"`
 }
 
@@ -53,7 +51,7 @@ func (in routineInput) routine() (store.Routine, error) {
 		ex := store.RoutineExercise{ID: e.ID, Name: e.Name, SupersetID: e.SupersetID, Sets: make([]store.RoutineSet, 0, len(e.Sets))}
 		for j, st := range e.Sets {
 			if st.Reps == nil && st.DurationSeconds == nil {
-				return r, fmt.Errorf("exercises[%d].sets[%d]: reps or duration_seconds is required", i, j)
+				return r, paramError(fmt.Sprintf("exercises[%d].sets[%d]: reps or duration_seconds is required", i, j))
 			}
 			var reps, duration, repMin, repMax int64
 			if st.Reps != nil {
@@ -79,20 +77,12 @@ func (in routineInput) routine() (store.Routine, error) {
 	return r, nil
 }
 
-func decodeRoutine(w http.ResponseWriter, r *http.Request) (store.Routine, bool) {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
-	dec.DisallowUnknownFields()
+func decodeRoutine(w http.ResponseWriter, r *http.Request) (store.Routine, error) {
 	var in routineInput
-	if err := dec.Decode(&in); err != nil {
-		jsonError(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
-		return store.Routine{}, false
+	if err := decodeStrict(w, r, &in); err != nil {
+		return store.Routine{}, err
 	}
-	routine, err := in.routine()
-	if err != nil {
-		jsonError(w, http.StatusBadRequest, err.Error())
-		return store.Routine{}, false
-	}
-	return routine, true
+	return in.routine()
 }
 
 // exerciseList is the response of GET /api/exercises and list_exercises.
@@ -171,8 +161,9 @@ func getRoutineHandler(s *store.Store) http.HandlerFunc {
 
 func createRoutineHandler(s *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		routine, ok := decodeRoutine(w, r)
-		if !ok {
+		routine, err := decodeRoutine(w, r)
+		if err != nil {
+			writeError(w, "create routine", err)
 			return
 		}
 		saved, err := s.CreateRoutine(r.Context(), routine)
@@ -187,8 +178,9 @@ func createRoutineHandler(s *store.Store) http.HandlerFunc {
 
 func replaceRoutineHandler(s *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		routine, ok := decodeRoutine(w, r)
-		if !ok {
+		routine, err := decodeRoutine(w, r)
+		if err != nil {
+			writeError(w, "replace routine", err)
 			return
 		}
 		id := r.PathValue("id")

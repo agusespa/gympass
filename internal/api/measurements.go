@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"github.com/agusespa/gym-tracker/internal/store"
@@ -14,8 +13,7 @@ type measurementList struct {
 }
 
 // measurementInput is the body of POST /api/measurements and the input of
-// log_measurement. Unknown fields are rejected so a misspelt one fails
-// instead of being dropped.
+// log_measurement.
 type measurementInput struct {
 	Date string `json:"date" jsonschema:"the day measured, YYYY-MM-DD"`
 	store.MeasurementValues
@@ -35,11 +33,9 @@ func listMeasurementsHandler(s *store.Store) http.HandlerFunc {
 
 func logMeasurementHandler(s *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
-		dec.DisallowUnknownFields()
 		var in measurementInput
-		if err := dec.Decode(&in); err != nil {
-			jsonError(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
+		if err := decodeStrict(w, r, &in); err != nil {
+			writeError(w, "log measurement", err)
 			return
 		}
 		saved, err := s.LogMeasurement(r.Context(), in.Date, in.MeasurementValues)

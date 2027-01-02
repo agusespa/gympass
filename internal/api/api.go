@@ -118,6 +118,17 @@ func retryWebhooksHandler(s *store.Store) http.HandlerFunc {
 	}
 }
 
+// decodeStrict reads a JSON body into v. Unknown fields are refused, so a
+// misspelt one fails loudly instead of being dropped.
+func decodeStrict(w http.ResponseWriter, r *http.Request, v any) error {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return paramError("invalid JSON: " + err.Error())
+	}
+	return nil
+}
+
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")

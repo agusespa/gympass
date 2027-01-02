@@ -261,6 +261,9 @@ func (t *table) args(r Row, now int64) ([]any, error) {
 	if !ok || id == "" || len(id) > maxIDLen {
 		return nil, fmt.Errorf("id must be a non-empty string of at most %d bytes", maxIDLen)
 	}
+	if t.id != "" && id != t.id {
+		return nil, fmt.Errorf("id must be %q", t.id)
+	}
 	updatedAt, ok := toInt(r["updated_at"])
 	if !ok || updatedAt <= 0 {
 		return nil, errors.New("updated_at must be a positive integer")
@@ -283,12 +286,6 @@ func (t *table) args(r Row, now int64) ([]any, error) {
 			return nil, err
 		}
 		args = append(args, v)
-	}
-	if t.id != nil {
-		col := func(name string) any { return args[t.colIndex(name)] }
-		if want := t.id(col); id != want {
-			return nil, fmt.Errorf("id must be %q", want)
-		}
 	}
 	return args, nil
 }

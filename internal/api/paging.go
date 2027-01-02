@@ -14,7 +14,7 @@ const (
 	maxPageSize     = 200
 )
 
-// paramError is a bad query parameter or tool argument.
+// paramError is a mistake in a request: its body, a query parameter or a tool argument.
 type paramError string
 
 func (e paramError) Error() string { return string(e) }

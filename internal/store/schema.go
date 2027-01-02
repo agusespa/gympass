@@ -50,10 +50,9 @@ type table struct {
 	name    string
 	cols    []column
 	indexes []string // columns other rows are looked up by
-	// id, when set, returns the only id a row may have, from its column
-	// values. A singleton table uses it so every device writes the same row
-	// instead of a duplicate.
-	id func(col func(name string) any) string
+	// id, when set, is the only id a row may have: a singleton table uses it
+	// so every device writes the same row instead of a duplicate.
+	id string
 }
 
 // tables lists every synced table. Each also has id, updated_at, deleted and
@@ -117,7 +116,7 @@ var tables = []table{
 	// workouts per week, 0 for no goal.
 	{name: "settings", cols: []column{
 		{name: "weekly_goal", typ: colInt, max: maxWeeklyGoal},
-	}, id: func(func(string) any) string { return SettingsID }},
+	}, id: SettingsID},
 }
 
 // measureCols are a check-in's measurements, in the order of

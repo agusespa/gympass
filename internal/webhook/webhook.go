@@ -163,11 +163,11 @@ func FromSnapshot(w store.WorkoutSnapshot) *Workout {
 		ID:         w.ID,
 		Name:       w.Name,
 		Date:       w.Date,
+		StartedAt:  time.UnixMilli(w.StartedAt).UTC().Format(time.RFC3339),
 		FinishedAt: time.UnixMilli(*w.FinishedAt).UTC().Format(time.RFC3339),
 		Exercises:  make([]Exercise, 0, len(w.Exercises)),
 		Totals:     &Totals{},
 	}
-	out.StartedAt = time.UnixMilli(w.StartedAt).UTC().Format(time.RFC3339)
 	if d := *w.FinishedAt - w.StartedAt; d > 0 {
 		out.DurationSeconds = d / 1000
 	}

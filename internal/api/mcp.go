@@ -99,11 +99,8 @@ func newMCPServer(s *store.Store) *mcp.Server {
 		Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in idArgs) (*mcp.CallToolResult, *webhook.Workout, error) {
 		snap, err := s.FinishedWorkout(ctx, in.ID)
-		if errors.Is(err, store.ErrNotFound) {
-			return nil, nil, fmt.Errorf("no finished workout with id %q", in.ID)
-		}
 		if err != nil {
-			return nil, nil, toolError("get workout", err)
+			return nil, nil, toolError("get workout", notFound(err, "finished workout", in.ID))
 		}
 		return nil, webhook.FromSnapshot(snap), nil
 	})
@@ -135,10 +132,7 @@ func newMCPServer(s *store.Store) *mcp.Server {
 		Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in idArgs) (*mcp.CallToolResult, store.Routine, error) {
 		r, err := s.Routine(ctx, in.ID)
-		if errors.Is(err, store.ErrNotFound) {
-			return nil, r, fmt.Errorf("no routine with id %q", in.ID)
-		}
-		return nil, r, toolError("get routine", err)
+		return nil, r, toolError("get routine", notFound(err, "routine", in.ID))
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
@@ -168,10 +162,7 @@ func newMCPServer(s *store.Store) *mcp.Server {
 			return nil, store.Routine{}, err
 		}
 		saved, err := s.ReplaceRoutine(ctx, r)
-		if errors.Is(err, store.ErrNotFound) {
-			return nil, saved, fmt.Errorf("no routine with id %q", in.ID)
-		}
-		return nil, saved, toolError("update routine", err)
+		return nil, saved, toolError("update routine", notFound(err, "routine", in.ID))
 	})
 
 	mcp.AddTool(server, &mcp.Tool{
@@ -196,6 +187,14 @@ func newMCPServer(s *store.Store) *mcp.Server {
 		return nil, saved, toolError("log measurement", err)
 	})
 	return server
+}
+
+// notFound names the record a store.ErrNotFound is about; other errors pass through.
+func notFound(err error, what, id string) error {
+	if errors.Is(err, store.ErrNotFound) {
+		return paramError(fmt.Sprintf("no %s with id %q", what, id))
+	}
+	return err
 }
 
 // toolError passes validation errors to the model so it can correct its

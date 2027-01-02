@@ -5,6 +5,7 @@ import (
 	"errors"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -14,7 +15,7 @@ func TestCatalog(t *testing.T) {
 	}
 	id := regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	for _, e := range catalog {
-		if !id.MatchString(e.ID) || e.Name == "" || e.Name != TrimName(e.Name) ||
+		if !id.MatchString(e.ID) || e.Name == "" || e.Name != strings.TrimSpace(e.Name) ||
 			!slices.Contains(measures, e.Measure) || !slices.Contains(equipments, e.Equipment) {
 			t.Errorf("bad entry %+v", e)
 		}
@@ -22,7 +23,7 @@ func TestCatalog(t *testing.T) {
 
 	var names []string
 	for _, e := range Exercises() {
-		names = append(names, ExerciseKey(e.Name))
+		names = append(names, exerciseKey(e.Name))
 	}
 	if len(names) != len(catalog) || !slices.IsSorted(names) {
 		t.Errorf("listed names = %v", names)

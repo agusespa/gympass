@@ -276,15 +276,9 @@ type storedExercise struct {
 }
 
 type storedSet struct {
-	id          string
-	position    float64
-	reps        int64
-	warmup      bool
-	restSeconds int64
-	duration    int64
-	repMin      int64
-	repMax      int64
-	updatedAt   int64
+	RoutineSet
+	position  float64
+	updatedAt int64
 }
 
 func (c *storedRoutine) routine() Routine {
@@ -292,10 +286,7 @@ func (c *storedRoutine) routine() Routine {
 	for _, e := range c.exercises {
 		ex := RoutineExercise{ID: e.id, ExerciseID: e.exerciseID, Name: e.name, SupersetID: e.supersetID, Sets: make([]RoutineSet, 0, len(e.sets))}
 		for _, st := range e.sets {
-			ex.Sets = append(ex.Sets, RoutineSet{
-				ID: st.id, Reps: st.reps, Warmup: st.warmup, RestSeconds: st.restSeconds,
-				DurationSeconds: st.duration, RepMin: st.repMin, RepMax: st.repMax,
-			})
+			ex.Sets = append(ex.Sets, st.RoutineSet)
 		}
 		r.Exercises = append(r.Exercises, ex)
 	}
@@ -342,9 +333,11 @@ ORDER BY e.position, e.id, s.position, s.id`, id)
 		if setID.Valid {
 			ex := &c.exercises[len(c.exercises)-1]
 			ex.sets = append(ex.sets, storedSet{
-				id: setID.String, position: setPos.Float64, reps: reps.Int64,
-				warmup: warmup.Int64 == 1, restSeconds: rest.Int64, duration: duration.Int64,
-				repMin: repMin.Int64, repMax: repMax.Int64, updatedAt: setUpdated.Int64,
+				RoutineSet: RoutineSet{
+					ID: setID.String, Reps: reps.Int64, Warmup: warmup.Int64 == 1, RestSeconds: rest.Int64,
+					DurationSeconds: duration.Int64, RepMin: repMin.Int64, RepMax: repMax.Int64,
+				},
+				position: setPos.Float64, updatedAt: setUpdated.Int64,
 			})
 		}
 	}
@@ -374,7 +367,7 @@ func (w *rowWriter) add(name string, r Row) {
 func resolveExercises(r *Routine) error {
 	for i := range r.Exercises {
 		e := &r.Exercises[i]
-		c, ok := catalogByKey[ExerciseKey(e.Name)]
+		c, ok := catalogByKey[exerciseKey(e.Name)]
 		if !ok {
 			return invalid("exercises[%d].name %q is not a known exercise", i, e.Name)
 		}
@@ -419,7 +412,7 @@ func (w *rowWriter) plan(cur *storedRoutine, r Routine) error {
 
 		oldSets := map[string]*storedSet{}
 		for j := range old.sets {
-			oldSets[old.sets[j].id] = &old.sets[j]
+			oldSets[old.sets[j].ID] = &old.sets[j]
 		}
 		setPos := make([]*float64, len(e.Sets))
 		for j, st := range e.Sets {
@@ -440,16 +433,13 @@ func (w *rowWriter) plan(cur *storedRoutine, r Routine) error {
 			} else {
 				st.ID = newID()
 			}
-			next := storedSet{
-				id: st.ID, position: setPositions[j], reps: st.Reps, warmup: st.Warmup, restSeconds: st.RestSeconds,
-				duration: st.DurationSeconds, repMin: st.RepMin, repMax: st.RepMax, updatedAt: os.updatedAt,
-			}
+			next := storedSet{RoutineSet: st, position: setPositions[j], updatedAt: os.updatedAt}
 			if os.updatedAt == 0 || *os != next {
 				w.set(e.ID, next, false)
 			}
 		}
 		for _, os := range old.sets {
-			if !keptSets[os.id] {
+			if !keptSets[os.ID] {
 				w.set(e.ID, os, true)
 			}
 		}
@@ -477,10 +467,10 @@ func (w *rowWriter) exercise(routineID string, e storedExercise, deleted bool) {
 
 func (w *rowWriter) set(exerciseID string, s storedSet, deleted bool) {
 	w.add("routine_sets", Row{
-		"id": s.id, "updated_at": w.stamp(s.updatedAt), "deleted": deleted,
-		"routine_exercise_id": exerciseID, "position": s.position, "reps": s.reps,
-		"warmup": s.warmup, "rest_seconds": s.restSeconds, "duration_seconds": s.duration,
-		"rep_min": s.repMin, "rep_max": s.repMax,
+		"id": s.ID, "updated_at": w.stamp(s.updatedAt), "deleted": deleted,
+		"routine_exercise_id": exerciseID, "position": s.position, "reps": s.Reps,
+		"warmup": s.Warmup, "rest_seconds": s.RestSeconds, "duration_seconds": s.DurationSeconds,
+		"rep_min": s.RepMin, "rep_max": s.RepMax,
 	})
 }
 
