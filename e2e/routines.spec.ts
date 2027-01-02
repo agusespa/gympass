@@ -274,3 +274,32 @@ test('a routine card shows how often it was trained', async ({ page, request }) 
 	await expect(card('Legs')).toContainText('Not trained yet');
 	expect(await fill('Legs')).toBe('0%');
 });
+
+test('Start stays on the same row as the stats on any phone', async ({ page, request }) => {
+	const now = Date.now();
+	const name = `Push ${uid()}`;
+	await pushChanges(request, {
+		routines: [row({ name, split: '', split_name: '' })],
+		// The longest "last trained" there is in practice.
+		workouts: [row({ name, date: isoDaysAgo(730), started_at: now, finished_at: now })]
+	});
+	await openApp(page);
+	const start = page.getByRole('button', { name: `Start ${name}` });
+	const stat = page.getByText('104 weeks ago');
+
+	for (const [width, labelled] of [
+		[320, false],
+		[375, true],
+		[390, true]
+	] as const) {
+		await page.setViewportSize({ width, height: 700 });
+		await expect(start.getByText('Start')).toBeVisible({ visible: labelled });
+		const button = (await start.boundingBox())!;
+		const text = (await stat.boundingBox())!;
+		expect(button.y).toBeLessThan(text.y + text.height);
+		expect(button.x).toBeGreaterThan(text.x + text.width);
+		// Inside the card's padding, not pushed out of it.
+		const card = (await page.getByRole('listitem').filter({ hasText: name }).boundingBox())!;
+		expect(button.x + button.width).toBeLessThanOrEqual(card.x + card.width - 16);
+	}
+});

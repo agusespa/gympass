@@ -136,7 +136,7 @@
 					{/if}
 					<button class="play" aria-label="Start {r.name}" disabled={busy} onclick={() => start(r.id)}>
 						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
-						Start
+						<span class="label">Start</span>
 					</button>
 				</div>
 			</li>
@@ -246,7 +246,7 @@
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
-		margin-bottom: 1rem;
+		margin-bottom: 0.65rem;
 	}
 
 	.routines a {
@@ -262,12 +262,13 @@
 		flex-shrink: 0;
 		display: grid;
 		place-items: center;
-		width: 60px;
-		height: 60px;
-		border-radius: 17px;
+		width: 48px;
+		height: 48px;
+		border-radius: 14px;
 		background: hsl(var(--h) 70% 55% / 0.2);
 		color: var(--tint);
-		padding: 6px;
+		/* Tight, as the figure has some room of its own. */
+		padding: 2px;
 	}
 
 	.info {
@@ -299,7 +300,7 @@
 	}
 
 	.bar {
-		height: 12px;
+		height: 6px;
 		border-radius: 999px;
 		background: color-mix(in srgb, var(--muted) 18%, transparent);
 		overflow: hidden;
@@ -314,18 +315,18 @@
 	}
 
 	.sessions {
-		margin: 0.4rem 0 0;
+		margin: 0.3rem 0 0;
 		font-size: 0.75rem;
 		color: var(--muted);
 	}
 
-	/* Start goes on a line of its own where a narrow phone has no room for it. */
+	/* Always one row: Start loses its label where a narrow phone has no room for it. */
 	.bottom {
+		container-type: inline-size;
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.6rem 1.1rem;
-		margin-top: 0.9rem;
+		gap: 1.1rem;
+		margin-top: 0.5rem;
 	}
 
 	.stat {
@@ -390,6 +391,19 @@
 		height: 18px;
 		fill: currentColor;
 		stroke-width: 1.5;
+	}
+
+	/* Just wide enough for the longest stats, e.g. "104 weeks ago", next to a labelled Start. */
+	@container (width < 300px) {
+		.play {
+			justify-content: center;
+			width: 44px;
+			padding: 0;
+		}
+
+		.play .label {
+			display: none;
+		}
 	}
 
 	/* Full-width, so it reads as a real action rather than a footnote. */
