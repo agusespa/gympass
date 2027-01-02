@@ -173,14 +173,19 @@
 	</label>
 	<label class="row">
 		<span>Birthday</span>
-		<input
-			class="value"
-			type="date"
-			min="1900-01-01"
-			max={today()}
-			value={settings.current.birthday}
-			onchange={(e) => saveBirthday(e.currentTarget)}
-		/>
+		<span class="date" class:empty={!settings.current.birthday}>
+			<input
+				class="value"
+				type="date"
+				aria-label="Birthday"
+				min="1900-01-01"
+				max={today()}
+				value={settings.current.birthday}
+				onchange={(e) => saveBirthday(e.currentTarget)}
+			/>
+			<!-- iOS shows nothing in an empty date field, other browsers a date pattern. -->
+			<span class="unset muted" aria-hidden="true">Not set</span>
+		</span>
 	</label>
 </div>
 
@@ -346,13 +351,81 @@
 		color: var(--text);
 	}
 
+	/* Plain text at the row's end, like the other rows' values; it turns green while being edited. */
 	.value {
-		width: auto;
-		max-width: 11rem;
-		padding-right: 0;
-		border-color: transparent;
+		flex: none;
+		width: 11rem;
+		min-height: 44px;
+		padding: 0;
+		border: none;
 		background: none;
 		text-align: right;
+		-webkit-appearance: none;
+		appearance: none;
+	}
+
+	.value:focus {
+		outline: none;
+		color: var(--accent);
+	}
+
+	.value:not(:focus)::placeholder {
+		color: var(--muted);
+		opacity: 1;
+	}
+
+	.date {
+		position: relative;
+		display: flex;
+	}
+
+	/* Safari centres the date and Chromium starts it on the left; put it at the end like the height. */
+	.date .value {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+	}
+
+	.value::-webkit-date-and-time-value {
+		margin: 0;
+		text-align: right;
+	}
+
+	.value::-webkit-datetime-edit {
+		flex: none;
+		padding: 0;
+	}
+
+	.value::-webkit-datetime-edit-fields-wrapper {
+		padding: 0;
+	}
+
+	/* No calendar icon: it would push the date in. The whole field opens the picker instead. */
+	.value::-webkit-calendar-picker-indicator {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		margin: 0;
+		padding: 0;
+		opacity: 0;
+	}
+
+	.unset {
+		display: none;
+		position: absolute;
+		right: 0;
+		top: 50%;
+		transform: translateY(-50%);
+		pointer-events: none;
+	}
+
+	.date.empty .value:not(:focus) {
+		color: transparent;
+	}
+
+	.date.empty .value:not(:focus) + .unset {
+		display: block;
 	}
 
 	.switch {
