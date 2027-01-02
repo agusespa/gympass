@@ -286,6 +286,8 @@ test('Start stays on the same row as the stats on any phone', async ({ page, req
 	await openApp(page);
 	const start = page.getByRole('button', { name: `Start ${name}` });
 	const stat = page.getByText('104 weeks ago');
+	// A wide font, as some devices have: the stats give way, not the button.
+	await page.addStyleTag({ content: "body { font-family: Verdana, 'DejaVu Sans', sans-serif; }" });
 
 	for (const [width, labelled] of [
 		[320, false],

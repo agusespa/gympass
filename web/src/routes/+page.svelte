@@ -344,6 +344,16 @@
 		color: var(--text);
 	}
 
+	/* Cut short rather than pushing Start out of the card, should a wide font not fit. */
+	.stat + .stat {
+		min-width: 0;
+	}
+
+	.stat + .stat > * {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
 	.edit,
 	.play {
 		flex-shrink: 0;
