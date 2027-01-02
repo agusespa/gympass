@@ -74,17 +74,24 @@
 	const start = (id: string) => open(() => startWorkoutFromRoutine(id), '/workouts');
 </script>
 
-<p class="eyebrow">{todayLabel}</p>
-<h1 class="large-title">Workout</h1>
-
-<div class="section">
-	<h2>Routines</h2>
-	{#if routines.current.length > 0}<span class="count">{routines.current.length}</span>{/if}
-	<span class="spacer"></span>
-	<button class="new" aria-label="New routine" onclick={newRoutine}>
-		<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" /></svg>
-		New
-	</button>
+<div class="pinned">
+	<div class="title-row glass">
+		<h1 class="large-title">Workout</h1>
+		<button class="pill" aria-label="Start empty workout" disabled={busy} onclick={startEmpty}>
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+			Start empty
+		</button>
+	</div>
+	<p class="eyebrow">{todayLabel}</p>
+	<div class="section">
+		<h2>Routines</h2>
+		{#if routines.current.length > 0}<span class="count">{routines.current.length}</span>{/if}
+		<span class="spacer"></span>
+		<button class="pill" onclick={newRoutine}>
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" /></svg>
+			New routine
+		</button>
+	</div>
 </div>
 
 {#if routines.loaded && routines.current.length === 0}
@@ -144,18 +151,47 @@
 	</ul>
 {/if}
 
-<button class="empty-workout" disabled={busy} onclick={startEmpty}>
-	<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" /></svg>
-	Start empty workout
-</button>
-
 <style>
 	svg {
 		stroke-width: 2.2;
 	}
 
+	/* The title bar, the date and the Routines heading stay put; only the cards scroll, behind them. */
+	.pinned {
+		position: sticky;
+		top: 0;
+		z-index: 5;
+		margin: calc(-1 * (env(safe-area-inset-top) + 1.6rem)) -1rem 0.6rem;
+		padding-bottom: 0.1rem;
+		background: var(--bg);
+	}
+
+	/* Cards fade out under the heading instead of being cut off. Fills the gap above the first card, no more. */
+	.pinned::after {
+		content: '';
+		position: absolute;
+		inset: 100% 0 auto;
+		height: 0.6rem;
+		background: linear-gradient(var(--bg), transparent);
+		pointer-events: none;
+	}
+
+	/* The same bar as Profile's. */
+	.title-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: calc(env(safe-area-inset-top) + 1.6rem) 1rem 0.5rem;
+		border-bottom: 1px solid var(--border);
+	}
+
+	.title-row .large-title {
+		margin: 0;
+	}
+
 	.eyebrow {
-		margin: 0.25rem 0 0;
+		margin: var(--below-bar) 1rem 0;
 		font-size: 0.78rem;
 		font-weight: 600;
 		letter-spacing: 0.08em;
@@ -167,7 +203,7 @@
 		display: flex;
 		align-items: center;
 		gap: 0.45rem;
-		margin: 0.25rem 0 0.6rem;
+		margin: 0.25rem 1rem 0;
 	}
 
 	.section h2 {
@@ -187,7 +223,7 @@
 		text-align: center;
 	}
 
-	.new {
+	.pill {
 		display: flex;
 		align-items: center;
 		gap: 0.2rem;
@@ -198,9 +234,10 @@
 		color: var(--accent);
 		font-size: 0.85rem;
 		font-weight: 600;
+		white-space: nowrap;
 	}
 
-	.new svg {
+	.pill svg {
 		width: 18px;
 		height: 18px;
 	}
@@ -414,29 +451,5 @@
 		.play .label {
 			display: none;
 		}
-	}
-
-	/* Full-width, so it reads as a real action rather than a footnote. */
-	.empty-workout {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.4rem;
-		width: 100%;
-		margin: 1rem 0 0;
-		min-height: 52px;
-		padding: 0 1rem;
-		border: 1.5px dashed var(--border);
-		border-radius: 16px;
-		background: transparent;
-		color: var(--text);
-		font-size: 1rem;
-		font-weight: 600;
-	}
-
-	.empty-workout svg {
-		width: 18px;
-		height: 18px;
-		color: var(--accent);
 	}
 </style>

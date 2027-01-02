@@ -305,3 +305,22 @@ test('Start stays on the same row as the stats on any phone', async ({ page, req
 		expect(button.x + button.width).toBeLessThanOrEqual(card.x + card.width - 16);
 	}
 });
+
+test('only the routines scroll on the start screen', async ({ page, request }) => {
+	await pushChanges(request, {
+		routines: Array.from({ length: 8 }, (_, i) => row({ name: `Day ${i + 1}`, split: '', split_name: '' }))
+	});
+	await openApp(page);
+	const cards = page.locator('.routines > li');
+	await expect(cards).toHaveCount(8);
+	await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+
+	await expect(cards.last()).toBeInViewport();
+	await expect(cards.first()).not.toBeInViewport();
+	for (const name of ['Workout', 'Routines']) {
+		await expect(page.getByRole('heading', { name, exact: true })).toBeInViewport({ ratio: 1 });
+	}
+	for (const name of ['Start empty workout', 'New routine']) {
+		await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+	}
+});
