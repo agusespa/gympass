@@ -6,6 +6,7 @@ import {
 	expect,
 	fillSet,
 	finishWorkout,
+	newRoutine,
 	newWorkout,
 	saveRoutine,
 	serverData,
@@ -46,9 +47,7 @@ test('save a workout as a routine and start a workout from it', async ({ page })
 
 test('create a routine from scratch, start it from the list, delete it', async ({ page }) => {
 	const id = uid();
-	await page.goto('/');
-	await page.getByRole('button', { name: 'New routine' }).click();
-	await setText(page.getByLabel('Routine name'), `Arms ${id}`);
+	await newRoutine(page, `Arms ${id}`);
 	const split = page.getByLabel('Split', { exact: true });
 	await expect(split).toHaveValue('');
 	await split.selectOption('Custom');
@@ -86,9 +85,7 @@ test('create a routine from scratch, start it from the list, delete it', async (
 test('warm-up sets in a routine carry into the workout', async ({ page, request }) => {
 	const id = uid();
 	const press = 'Overhead Press';
-	await page.goto('/');
-	await page.getByRole('button', { name: 'New routine' }).click();
-	await setText(page.getByLabel('Routine name'), `Warm ${id}`);
+	await newRoutine(page, `Warm ${id}`);
 	await addExercise(page, press);
 	const ex = exercise(page, press);
 	await setText(ex.getByLabel('Reps set 1'), '10');
@@ -142,9 +139,7 @@ test('a new routine exercise starts from the last workout with it', async ({ pag
 	await fillSet(page, lunge, 1, '20', '12');
 	await finishWorkout(page);
 
-	await page.goto('/');
-	await page.getByRole('button', { name: 'New routine' }).click();
-	await setText(page.getByLabel('Routine name'), `Plan ${id}`);
+	await newRoutine(page, `Plan ${id}`);
 	await addExercise(page, lunge);
 	await expect(exercise(page, lunge).getByLabel('Reps set 1')).toHaveValue('12');
 	await expect(exercise(page, lunge).getByLabel('Weight set 1')).toHaveCount(0);
@@ -159,9 +154,7 @@ test('going back asks whether to save or discard the edits to a routine', async 
 	const dialog = page.getByRole('dialog', { name: 'Save changes?' });
 	const deleteSet = ex.getByRole('button', { name: /^Delete set/ });
 
-	await page.goto('/');
-	await page.getByRole('button', { name: 'New routine' }).click();
-	await setText(page.getByLabel('Routine name'), `Arms ${id}`);
+	await newRoutine(page, `Arms ${id}`);
 	await addExercise(page, curl);
 	await setText(ex.getByLabel('Reps set 1'), '12');
 	await addSet(page, curl);
@@ -236,8 +229,7 @@ test('a new routine exists only once it is saved', async ({ page }) => {
 	await back.click();
 	await expect(page.getByText('No routines yet')).toBeVisible();
 
-	await page.getByRole('button', { name: 'New routine' }).click();
-	await setText(page.getByLabel('Routine name'), `Core ${id}`);
+	await newRoutine(page, `Core ${id}`);
 	await back.click();
 	const dialog = page.getByRole('dialog', { name: 'Save changes?' });
 	await dialog.getByRole('button', { name: 'Discard' }).click();

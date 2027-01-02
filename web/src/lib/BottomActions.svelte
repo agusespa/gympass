@@ -14,7 +14,7 @@
 </script>
 
 <div class="room"></div>
-<div class="actions" data-testid="bottom-actions" bind:offsetHeight={height}>
+<div class="actions glass" data-testid="bottom-actions" bind:offsetHeight={height}>
 	{@render children()}
 </div>
 
@@ -38,9 +38,6 @@
 		max-width: 640px;
 		margin: 0 auto;
 		padding: 0.9rem 1rem calc(env(safe-area-inset-bottom) + 5rem);
-		background: var(--bar);
-		-webkit-backdrop-filter: var(--bar-filter);
-		backdrop-filter: var(--bar-filter);
 		border-top: 1px solid var(--border);
 	}
 </style>

@@ -1,27 +1,31 @@
+import type { APIRequestContext } from '@playwright/test';
 import {
 	addExercise,
 	addSet,
-	entryOf,
 	exercise,
 	exerciseMenu,
 	expect,
 	fillSet,
 	finishWorkout,
+	newRoutine,
 	saveRoutine,
 	serverData,
+	setsOf,
 	setText,
 	test,
 	uid
 } from './helpers';
+
+/** Reps, rep_min and rep_max of each set planned for an exercise, as the server has them. */
+const plannedReps = async (request: APIRequestContext, name: string) =>
+	setsOf(await serverData(request), 'routine_exercises', name).map((s) => [s.reps, s.rep_min, s.rep_max]);
 
 test('a rep range in a routine carries into its workouts', async ({ page, request }) => {
 	const id = uid();
 	const bench = 'Bench Press';
 	const name = `Push ${id}`;
 
-	await page.goto('/');
-	await page.getByRole('button', { name: 'New routine' }).click();
-	await setText(page.getByLabel('Routine name'), name);
+	await newRoutine(page, name);
 	await addExercise(page, bench);
 	const plan = exercise(page, bench);
 	// Reps and a max above them plan a range.
@@ -33,13 +37,7 @@ test('a rep range in a routine carries into its workouts', async ({ page, reques
 	await saveRoutine(page);
 
 	await expect
-		.poll(async () => {
-			const data = await serverData(request);
-			const exId = entryOf(data, 'routine_exercises', bench)?.id;
-			return (data.routine_sets ?? [])
-				.filter((s) => s.routine_exercise_id === exId && !s.deleted)
-				.map((s) => [s.reps, s.rep_min, s.rep_max]);
-		})
+		.poll(() => plannedReps(request, bench))
 		.toEqual([
 			[8, 8, 12],
 			[8, 8, 12]
@@ -78,9 +76,7 @@ test('the max stays as a guide when the reps pass it', async ({ page, request })
 	const id = uid();
 	const row = 'Barbell Row';
 
-	await page.goto('/');
-	await page.getByRole('button', { name: 'New routine' }).click();
-	await setText(page.getByLabel('Routine name'), `Pull ${id}`);
+	await newRoutine(page, `Pull ${id}`);
 	await addExercise(page, row);
 	const plan = exercise(page, row);
 	const reps = plan.getByLabel('Reps set 1');
@@ -94,30 +90,14 @@ test('the max stays as a guide when the reps pass it', async ({ page, request })
 	await expect(reps).toHaveValue('15');
 	await saveRoutine(page);
 
-	await expect
-		.poll(async () => {
-			const data = await serverData(request);
-			const exId = entryOf(data, 'routine_exercises', row)?.id;
-			return (data.routine_sets ?? [])
-				.filter((s) => s.routine_exercise_id === exId && !s.deleted)
-				.map((s) => [s.reps, s.rep_min, s.rep_max]);
-		})
-		.toEqual([[15, 15, 12]]);
+	await expect.poll(() => plannedReps(request, row)).toEqual([[15, 15, 12]]);
 
 	// Only clearing the max box removes it.
 	await page.getByRole('button', { name: `Edit Pull ${id}` }).click();
 	await setText(max, '');
 	await expect(max).toHaveValue('');
 	await saveRoutine(page);
-	await expect
-		.poll(async () => {
-			const data = await serverData(request);
-			const exId = entryOf(data, 'routine_exercises', row)?.id;
-			return (data.routine_sets ?? [])
-				.filter((s) => s.routine_exercise_id === exId && !s.deleted)
-				.map((s) => [s.reps, s.rep_min, s.rep_max]);
-		})
-		.toEqual([[15, 0, 0]]);
+	await expect.poll(() => plannedReps(request, row)).toEqual([[15, 0, 0]]);
 });
 
 test('a session at the top of the rep range suggests more weight next time', async ({ page }) => {
@@ -125,9 +105,7 @@ test('a session at the top of the rep range suggests more weight next time', asy
 	const press = 'Dumbbell Shoulder Press';
 	const name = `Shoulders ${id}`;
 
-	await page.goto('/');
-	await page.getByRole('button', { name: 'New routine' }).click();
-	await setText(page.getByLabel('Routine name'), name);
+	await newRoutine(page, name);
 	await addExercise(page, press);
 	const plan = exercise(page, press);
 	await setText(plan.getByLabel('Reps set 1'), '8');

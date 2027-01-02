@@ -3,9 +3,8 @@ import type { Workout } from './db.ts';
 import { live, type Live } from './live.svelte.ts';
 import { getWorkout, loadExercises, saveWorkoutAsRoutine, type ExerciseView } from './repo.ts';
 
-/** Names their results are remembered under, see `live`. */
+/** The name a workout is remembered under, see `live`. */
 export const workoutName = (id: string) => `workout:${id}`;
-export const exercisesName = (id: string) => `exercises:${id}`;
 
 /** A workout screen's workout and its exercises, kept current; `id` is read reactively. */
 export function liveWorkout(id: () => string): {
@@ -13,8 +12,18 @@ export function liveWorkout(id: () => string): {
 	exercises: Live<ExerciseView[]>;
 } {
 	return {
-		workout: live(id, getWorkout, undefined as Workout | undefined, workoutName),
-		exercises: live(id, (k) => loadExercises('workout', k), [] as ExerciseView[], exercisesName)
+		workout: live({
+			key: id,
+			query: getWorkout,
+			initial: undefined as Workout | undefined,
+			name: workoutName
+		}),
+		exercises: live({
+			key: id,
+			query: (k) => loadExercises('workout', k),
+			initial: [] as ExerciseView[],
+			name: (k) => `exercises:${k}`
+		})
 	};
 }
 

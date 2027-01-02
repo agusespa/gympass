@@ -1,24 +1,17 @@
-import { expect, openApp, test } from './helpers';
+import { expect, isoDate, openApp, pushChanges, row, test } from './helpers';
 
 test('going back shows the screen filled at once, where it was scrolled to', async ({ page, request }) => {
-	const now = Date.now();
-	const routines = Array.from({ length: 20 }, (_, i) => ({
-		id: crypto.randomUUID(),
-		name: `Routine ${String(i + 1).padStart(2, '0')}`,
-		split: '',
-		split_name: '',
-		updated_at: now,
-		deleted: false
-	}));
-	const res = await request.post('/api/sync', { data: { cursor: 0, changes: { routines } } });
-	expect(res.ok()).toBe(true);
+	const routines = Array.from({ length: 20 }, (_, i) =>
+		row({ name: `Routine ${String(i + 1).padStart(2, '0')}`, split: '', split_name: '' })
+	);
+	await pushChanges(request, { routines });
 
 	await openApp(page);
-	const row = page.getByRole('link', { name: /Routine 18/ });
-	await row.scrollIntoViewIfNeeded();
+	const routine = page.getByRole('link', { name: /Routine 18/ });
+	await routine.scrollIntoViewIfNeeded();
 	const scrolled = await page.evaluate(() => scrollY);
 	expect(scrolled).toBeGreaterThan(100);
-	await row.click();
+	await routine.click();
 	await expect(page.getByLabel('Routine name')).toHaveValue('Routine 18');
 
 	// Observers run before any database read can answer, so this counts the rows the screen
@@ -41,18 +34,11 @@ test('going back to Profile keeps the day picked on the calendar', async ({ page
 	// The middle of last month, so the month has to be kept too.
 	const d = new Date();
 	d.setMonth(d.getMonth() - 1, 15);
-	const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-15`;
-	const workouts = Array.from({ length: 6 }, (_, i) => ({
-		id: crypto.randomUUID(),
-		name: `Session ${i + 1}`,
-		date,
-		started_at: now,
-		finished_at: now,
-		updated_at: now,
-		deleted: false
-	}));
-	const res = await request.post('/api/sync', { data: { cursor: 0, changes: { workouts } } });
-	expect(res.ok()).toBe(true);
+	const date = isoDate(d);
+	const workouts = Array.from({ length: 6 }, (_, i) =>
+		row({ name: `Session ${i + 1}`, date, started_at: now, finished_at: now })
+	);
+	await pushChanges(request, { workouts });
 
 	await openApp(page, '/profile');
 	await page.getByRole('button', { name: 'Previous month' }).click();

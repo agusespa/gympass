@@ -18,13 +18,13 @@
 {#each blocks as block, bi (block.items[0].id)}
 	<div class="card" class:superset={block.superset} style:--ss={colors[bi]}>
 		{#if block.superset}
-			<span class="badge">Superset</span>
+			<span class="superset-badge">Superset</span>
 		{/if}
 		{#each block.items as ex (ex.id)}
 			<section aria-label={ex.name}>
 				<header>
 					{#if ex.equipment}
-						<span class="equipment"><EquipmentIcon equipment={ex.equipment} /></span>
+						<span class="row muted"><EquipmentIcon equipment={ex.equipment} /></span>
 					{/if}
 					<h2>{ex.name}</h2>
 				</header>
@@ -50,14 +50,8 @@
 		border-left: 3px solid var(--ss);
 	}
 
-	.badge {
-		display: block;
+	.superset-badge {
 		margin-bottom: 0.4rem;
-		color: var(--ss);
-		font-weight: 700;
-		font-size: 0.8rem;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
 	}
 
 	section + section {
@@ -70,12 +64,6 @@
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
-	}
-
-	.equipment {
-		display: flex;
-		flex: none;
-		color: var(--muted);
 	}
 
 	h2 {

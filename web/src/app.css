@@ -14,7 +14,7 @@
 	--radius: 14px;
 	/* Space between a screen's top bar and its first content. */
 	--below-bar: 1rem;
-	/* See-through glass shared by the tab bar, top bar and toast. */
+	/* See .glass. */
 	--bar: rgba(255, 255, 255, 0.62);
 	--bar-filter: saturate(200%) blur(28px);
 	--bar-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.9), inset 0 0 0 0.5px rgba(0, 0, 0, 0.06);
@@ -167,6 +167,208 @@ button.danger {
 	flex: 1;
 }
 
+/* See-through glass: the top and bottom bars, and (floating) the tab bar, toast and pull spinner. */
+.glass {
+	background: var(--bar);
+	-webkit-backdrop-filter: var(--bar-filter);
+	backdrop-filter: var(--bar-filter);
+}
+
+.glass.floating {
+	box-shadow: var(--bar-edge), var(--bar-shadow);
+}
+
+/* A card that is a link. */
+a.card {
+	color: inherit;
+}
+
+a.card:active {
+	opacity: 0.7;
+}
+
+.section-title {
+	font-size: 1.3rem;
+	font-weight: 600;
+	margin: 1.25rem 0 0.75rem;
+}
+
+/* A <dl> of numbers, one tile each. */
+.stats {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 0.5rem;
+	margin: 0 0 0.75rem;
+}
+
+.stats div {
+	min-width: 0;
+	padding: 0.7rem 0.4rem;
+	border-radius: var(--radius);
+	background: var(--surface);
+	text-align: center;
+}
+
+.stats dt {
+	color: var(--muted);
+	font-size: 0.75rem;
+}
+
+.stats dd {
+	margin: 0.2rem 0 0;
+	font-size: 1.1rem;
+	font-weight: 600;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+/* A card of rows to tap: links, or buttons. */
+.card.list {
+	list-style: none;
+	margin: 0 0 0.75rem;
+	padding: 0 0.9rem;
+}
+
+.list li + li {
+	border-top: 1px solid var(--border);
+}
+
+.list :is(a, button) {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	width: 100%;
+	min-height: 0;
+	padding: 0.7rem 0;
+	border-radius: 0;
+	background: none;
+	color: inherit;
+	text-align: left;
+}
+
+.list :is(a, button):active {
+	opacity: 0.7;
+}
+
+/* A row's name with a line of detail under it, and the arrow at its end. */
+.row-main {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.1rem;
+}
+
+.row-main strong {
+	font-weight: 600;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.row-main .muted {
+	font-size: 0.88rem;
+}
+
+.row-chevron {
+	width: 18px;
+	height: 18px;
+	flex: none;
+	color: var(--muted);
+	stroke-width: 1.8;
+}
+
+/* Options that pop up from a button, next to it; the component places it. */
+.menu {
+	position: absolute;
+	z-index: 20;
+	display: flex;
+	flex-direction: column;
+	padding: 4px;
+	border-radius: 12px;
+	background: var(--surface);
+	box-shadow:
+		0 12px 32px rgba(0, 0, 0, 0.35),
+		0 0 0 1px var(--border);
+}
+
+.menu button {
+	display: flex;
+	align-items: center;
+	gap: 0.65rem;
+	padding: 0 0.7rem;
+	background: transparent;
+	text-align: left;
+	font-size: 0.95rem;
+	white-space: nowrap;
+}
+
+.menu button:active:not(:disabled) {
+	background: var(--border);
+}
+
+.menu .danger-item {
+	color: var(--danger);
+}
+
+/* Something about sync needs a look. */
+.sync-dot {
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	background: var(--danger);
+}
+
+.chart-card {
+	padding: 0.9rem 0.9rem 0.6rem;
+}
+
+/* What is shown, pushed to the left, then its value (and date). */
+.chart-head {
+	display: flex;
+	align-items: baseline;
+	gap: 0.5rem;
+	margin-bottom: 0.75rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.chart-head strong {
+	font-size: 1.1rem;
+	font-weight: 700;
+}
+
+.chart-head .muted {
+	font-size: 0.85rem;
+}
+
+.chart-head .muted:first-child {
+	margin-right: auto;
+}
+
+.chart-axis {
+	display: flex;
+	justify-content: space-between;
+	padding-top: 0.35rem;
+	font-size: 0.72rem;
+}
+
+.date-input {
+	width: auto;
+	margin-top: 0.4rem;
+	background: var(--surface);
+	border-color: transparent;
+}
+
+/* Over the exercises of a superset, in its colour. */
+.superset-badge {
+	display: block;
+	color: var(--ss);
+	font-size: 0.8rem;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
 /* Large title at the top of a tab. */
 .large-title {
 	font-size: 2rem;
@@ -253,5 +455,16 @@ button.danger {
 	from {
 		opacity: 0;
 		transform: translateX(-12%);
+	}
+}
+
+/* The phone asked for less motion. Svelte's own transitions go through motion() instead. */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after,
+	::backdrop {
+		animation: none !important;
+		transition: none !important;
 	}
 }

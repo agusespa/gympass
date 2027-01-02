@@ -16,7 +16,7 @@
 	import { listMeasurements } from '#lib/repo.ts';
 	import TopBar from '#lib/TopBar.svelte';
 
-	const checkIns = live(listMeasurements, [] as Measurement[], 'check-ins');
+	const checkIns = live({ query: listMeasurements, initial: [] as Measurement[], name: 'check-ins' });
 	const current = $derived(latest(checkIns.current));
 
 	// Logging again today adds to today's check-in instead of starting a second one.
@@ -94,9 +94,9 @@
 				<a href="/profile/body/{c.id}">
 					<span class="row-main">
 						<strong>{longDate(c.date)}</strong>
-						<span class="muted small">{checkInLine(c)}</span>
+						<span class="muted">{checkInLine(c)}</span>
 					</span>
-					<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+					<svg class="row-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
 				</a>
 			</li>
 		{/each}
@@ -147,44 +147,6 @@
 		margin-bottom: 0.75rem;
 	}
 
-	.section-title {
-		font-size: 1.3rem;
-		font-weight: 600;
-		margin: 1.25rem 0 0.75rem;
-	}
-
-	.list {
-		list-style: none;
-		margin: 0 0 0.75rem;
-		padding: 0 0.9rem;
-	}
-
-	.list li + li {
-		border-top: 1px solid var(--border);
-	}
-
-	.pick,
-	.list a {
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-		width: 100%;
-		padding: 0.7rem 0;
-		color: inherit;
-		text-align: left;
-	}
-
-	.pick {
-		min-height: 0;
-		border-radius: 0;
-		background: none;
-	}
-
-	.pick:active,
-	.list a:active {
-		opacity: 0.7;
-	}
-
 	.label {
 		flex: 1;
 		font-weight: 500;
@@ -210,25 +172,5 @@
 
 	.small {
 		font-size: 0.85rem;
-	}
-
-	.row-main {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 0.1rem;
-	}
-
-	.row-main strong {
-		font-weight: 600;
-	}
-
-	.chevron {
-		width: 18px;
-		height: 18px;
-		flex: none;
-		stroke: var(--muted);
-		stroke-width: 1.8;
 	}
 </style>

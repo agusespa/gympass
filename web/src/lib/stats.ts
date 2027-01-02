@@ -78,7 +78,6 @@ export function e1rm(s: HistorySet): number {
 
 export interface Summary {
 	thisWeek: number;
-	thisMonth: number;
 	/**
 	 * Workouts per week over the finished weeks of the last 12, counted from the first
 	 * workout so a new user isn't averaged over weeks before they started. Null until
@@ -94,7 +93,6 @@ export interface Summary {
 
 export function summary(h: History, today: string, goal = 0): Summary {
 	const week = weekStart(today);
-	const month = today.slice(0, 7);
 	const perWeek = new Map<string, number>();
 	for (const d of h.workoutDates) perWeek.set(weekStart(d), (perWeek.get(weekStart(d)) ?? 0) + 1);
 	const met = (start: string) => (perWeek.get(start) ?? 0) >= Math.max(1, goal);
@@ -114,7 +112,6 @@ export function summary(h: History, today: string, goal = 0): Summary {
 	}
 	return {
 		thisWeek: h.workoutDates.filter((d) => d >= week && d <= today).length,
-		thisMonth: h.workoutDates.filter((d) => d.startsWith(month)).length,
 		avgPerWeek,
 		streakWeeks
 	};
@@ -160,19 +157,17 @@ export interface Best {
 	/** The set that holds it. */
 	set: HistorySet;
 	date: string;
-	workoutId: string;
 	/** Set after earlier history of this exercise, i.e. it beat a previous best. */
 	improved: boolean;
 }
 
 export interface ExerciseStats {
 	key: string;
-	/** Most recently used spelling. */
 	name: string;
 	sessions: number;
-	lastDate: string;
 	/** Logged by time instead of reps. */
 	timed: boolean;
+	/** Null when it was only ever done without weight. */
 	heaviest: Best | null;
 	bestE1rm: Best | null;
 	mostReps: Best | null;
@@ -188,7 +183,7 @@ function better(
 	seen: boolean
 ): Best | null {
 	if (value <= 0 || (current && value <= current.value)) return current;
-	return { value, set, date: p.date, workoutId: p.workoutId, improved: seen };
+	return { value, set, date: p.date, improved: seen };
 }
 
 type BestKey = 'heaviest' | 'bestE1rm' | 'mostReps' | 'longest';
@@ -196,7 +191,7 @@ type BestKey = 'heaviest' | 'bestE1rm' | 'mostReps' | 'longest';
 /** What each best measures in a set. */
 const BEST_VALUE: Record<BestKey, (s: HistorySet) => number> = {
 	// Heavier weight wins; at the same weight, more reps (or a longer timed set).
-	heaviest: (s) => s.weight_kg + s.reps / 1000 + s.duration_seconds / 1e6,
+	heaviest: (s) => s.weight_kg && s.weight_kg + s.reps / 1000 + s.duration_seconds / 1e6,
 	bestE1rm: e1rm,
 	mostReps: (s) => s.reps,
 	longest: (s) => s.duration_seconds
@@ -213,7 +208,6 @@ export function exerciseStats(h: History): ExerciseStats[] {
 				key: p.key,
 				name: p.name,
 				sessions: 0,
-				lastDate: p.date,
 				timed: p.timed,
 				heaviest: null,
 				bestE1rm: null,
@@ -223,8 +217,6 @@ export function exerciseStats(h: History): ExerciseStats[] {
 			map.set(p.key, x);
 		}
 		x.sessions++;
-		x.lastDate = p.date;
-		x.name = p.name;
 		for (const [k, value] of Object.entries(BEST_VALUE) as [BestKey, (s: HistorySet) => number][]) {
 			// The best within this session first, so a session that beats a record twice counts once.
 			let session: Best | null = null;
@@ -236,10 +228,17 @@ export function exerciseStats(h: History): ExerciseStats[] {
 	return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** An exercise's best set: the heaviest, or the longest or most reps when it is done without weight. */
+export function bestSet(x: ExerciseStats): Best | null {
+	return x.heaviest ?? (x.timed ? x.longest : x.mostReps);
+}
+
 export interface RecentRecord {
 	key: string;
 	name: string;
-	kind: 'heaviest' | 'e1rm' | 'reps' | 'time';
+	timed: boolean;
+	/** The exercise's best set (bestSet), or its best estimated one-rep max. */
+	kind: 'set' | 'e1rm';
 	record: Best;
 }
 
@@ -254,12 +253,10 @@ export function recentRecords(stats: ExerciseStats[], today: string, days = 30):
 	for (const x of stats) {
 		const candidates: RecentRecord[] = [];
 		const add = (kind: RecentRecord['kind'], record: Best | null) => {
-			if (record) candidates.push({ key: x.key, name: x.name, kind, record });
+			if (record) candidates.push({ key: x.key, name: x.name, timed: x.timed, kind, record });
 		};
-		add('heaviest', x.heaviest);
+		add('set', bestSet(x));
 		add('e1rm', x.bestE1rm);
-		// Reps or time only count as a record for exercises done without weight.
-		if (!x.heaviest?.set.weight_kg) add(x.timed ? 'time' : 'reps', x.timed ? x.longest : x.mostReps);
 		const shown = new Set<string>();
 		for (const c of candidates) {
 			if (!c.record.improved || c.record.date < since || shown.has(c.record.date)) continue;
@@ -278,7 +275,6 @@ export interface Session {
 	date: string;
 	sets: HistorySet[];
 	bestE1rm: number;
-	topWeight: number;
 }
 
 /** Every session of one exercise, newest first. */
@@ -290,8 +286,7 @@ export function exerciseSessions(h: History, key: string): Session[] {
 			workoutName: p.workoutName,
 			date: p.date,
 			sets: p.sets,
-			bestE1rm: Math.max(0, ...p.sets.map(e1rm)),
-			topWeight: Math.max(0, ...p.sets.map((s) => s.weight_kg))
+			bestE1rm: Math.max(0, ...p.sets.map(e1rm))
 		}))
 		.reverse();
 }

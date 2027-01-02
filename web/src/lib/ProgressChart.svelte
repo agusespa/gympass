@@ -37,8 +37,8 @@
 	const shown = $derived(points[index]);
 </script>
 
-<section class="card chart" aria-label={label}>
-	<div class="head">
+<section class="card chart-card" aria-label={label}>
+	<div class="chart-head">
 		<span class="muted">{label}</span>
 		<strong data-testid="progress-value">{format(shown.value)}</strong>
 		<span class="muted">{shortDate(shown.date)}</span>
@@ -86,7 +86,7 @@
 		{/if}
 	</div>
 	{#if points.length > 1}
-		<div class="axis muted" aria-hidden="true">
+		<div class="chart-axis muted" aria-hidden="true">
 			<span>{shortDate(points[0].date)}</span>
 			<span>{shortDate(points[points.length - 1].date)}</span>
 		</div>
@@ -94,29 +94,12 @@
 </section>
 
 <style>
-	.chart {
-		padding: 0.9rem 0.9rem 0.6rem;
-	}
-
-	.head {
-		display: flex;
-		align-items: baseline;
-		gap: 0.5rem;
+	.chart-head {
 		margin-bottom: 0.5rem;
-		font-variant-numeric: tabular-nums;
 	}
 
-	.head .muted {
-		font-size: 0.85rem;
-	}
-
-	.head .muted:first-child {
-		margin-right: auto;
-	}
-
-	.head strong {
+	.chart-head strong {
 		font-size: 1.25rem;
-		font-weight: 700;
 	}
 
 	.plot {
@@ -173,13 +156,6 @@
 		border-radius: 0;
 	}
 
-	.axis {
-		display: flex;
-		justify-content: space-between;
-		padding-top: 0.35rem;
-		font-size: 0.72rem;
-	}
-
 	.dot {
 		animation: dot-in 0.25s ease-out 0.45s both;
 	}
@@ -193,13 +169,6 @@
 	@keyframes dot-in {
 		from {
 			opacity: 0;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.line,
-		.dot {
-			animation: none;
 		}
 	}
 </style>

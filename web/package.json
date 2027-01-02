@@ -13,8 +13,8 @@
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-		"format": "prettier --write .",
-		"lint": "prettier --check ."
+		"format": "prettier --write --config .prettierrc . ../e2e ../scripts ../playwright.config.ts",
+		"lint": "prettier --check --config .prettierrc . ../e2e ../scripts ../playwright.config.ts"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-static": "^4.0.1",

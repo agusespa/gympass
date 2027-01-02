@@ -1,10 +1,11 @@
 /**
  * Sync loop: push dirty rows, pull rows changed since our cursor, newest
  * updated_at wins. Rows the server refuses stay dirty (and are sent again, in
- * case a newer server accepts them) while the rest of the sync goes through. If Cloudflare Access answers instead of the API (redirect,
- * 401/403 or non-JSON), local data is kept and the UI asks for a reload.
+ * case a newer server accepts them) while the rest of the sync goes through. If
+ * the login has expired, local data is kept and the UI asks for a reload.
  */
 import { liveQuery } from 'dexie';
+import { apiPost } from './api';
 import { db, SYNCED_TABLES, type Synced, type SyncedTable } from './db';
 import { onLocalChange } from './repo';
 import { reportWebhookFailures, type WebhookFailure } from './webhook';
@@ -62,13 +63,6 @@ async function collectDirty(): Promise<Changes> {
 	return changes;
 }
 
-/** True when the response came from Cloudflare Access rather than our API. */
-function isAccessResponse(res: Response): boolean {
-	if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) return true;
-	if (res.redirected) return true;
-	return !(res.headers.get('content-type') ?? '').includes('application/json');
-}
-
 async function apply(sent: Changes, received: Changes, rejected: Rejection[], cursor: number) {
 	const refused = new Set(rejected.map((r) => `${r.table}/${r.id}`));
 	await db.transaction('rw', [...SYNCED_TABLES.map(table), db.meta], async () => {
@@ -100,22 +94,15 @@ async function syncOnce(): Promise<void> {
 	const changes = await collectDirty();
 	const cursor = Number((await db.meta.get(CURSOR_KEY))?.value ?? 0);
 
-	let res: Response;
+	let res: Response | null;
 	try {
-		res = await fetch('/api/sync', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-			body: JSON.stringify({ cursor, changes }),
-			credentials: 'same-origin',
-			redirect: 'manual',
-			cache: 'no-store'
-		});
+		res = await apiPost('/api/sync', { cursor, changes });
 	} catch {
 		sync.status = 'offline';
 		return;
 	}
 
-	if (isAccessResponse(res)) {
+	if (!res) {
 		sync.status = 'auth-expired';
 		return;
 	}

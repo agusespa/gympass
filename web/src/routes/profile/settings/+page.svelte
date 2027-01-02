@@ -10,7 +10,7 @@
 	import { LAST_SYNCED_KEY, sync, syncNeedsAttention, syncNow, type SyncStatus } from '#lib/sync.svelte.ts';
 	import { getTheme, setTheme, type Theme } from '#lib/theme.ts';
 
-	const goal = live(getWeeklyGoal, 0);
+	const goal = live({ query: getWeeklyGoal, initial: 0 });
 
 	let theme = $state(getTheme());
 	const themes: { value: Theme; label: string }[] = [
@@ -22,7 +22,10 @@
 		theme = value;
 		setTheme(value);
 	}
-	const lastSynced = live(async () => Number((await db.meta.get(LAST_SYNCED_KEY))?.value ?? 0), 0);
+	const lastSynced = live({
+		query: async () => Number((await db.meta.get(LAST_SYNCED_KEY))?.value ?? 0),
+		initial: 0
+	});
 
 	// Re-renders "x min ago" while the screen is open.
 	let now = $state(Date.now());
@@ -274,14 +277,12 @@
 		color: var(--danger);
 	}
 
-	/* Same dot as the Profile tab and settings gear, so it's clear which section they point to. */
+	/* Same dot as the Profile tab and settings gear, so it's clear which section they point to; a little smaller beside text. */
 	.sync-dot {
 		display: inline-block;
 		width: 8px;
 		height: 8px;
 		margin-left: 0.4rem;
-		border-radius: 50%;
-		background: var(--danger);
 		vertical-align: 0.1em;
 	}
 

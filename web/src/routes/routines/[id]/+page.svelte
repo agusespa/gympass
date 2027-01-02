@@ -15,9 +15,11 @@
 		deleteRoutine,
 		draftContent,
 		getDraft,
+		loadExercises,
 		openDraft,
 		saveDraft,
-		updateDraft
+		updateDraft,
+		type ExerciseView
 	} from '#lib/repo.ts';
 	import type { Routine } from '#lib/db.ts';
 
@@ -28,11 +30,16 @@
 	let missing = $state(false);
 	/** The draft's content as it was opened, to tell whether there is anything to save. */
 	let opened = '';
-	const routine = live(
-		() => id,
-		async (id) => (id ? getDraft(id) : undefined),
-		undefined as Routine | undefined
-	);
+	const routine = live({
+		key: () => id,
+		query: async (id) => (id ? getDraft(id) : undefined),
+		initial: undefined as Routine | undefined
+	});
+	const exercises = live({
+		key: () => id,
+		query: async (id) => (id ? loadExercises('draft', id) : []),
+		initial: [] as ExerciseView[]
+	});
 
 	onMount(async () => {
 		const draft = await openDraft(isNew ? undefined : page.params.id);
@@ -147,7 +154,10 @@
 			{/if}
 		</section>
 
-		<ExerciseEditor kind="draft" parentId={id} />
+		<!-- fresh, not loaded: until the draft is open the list is an empty one. -->
+		{#if exercises.fresh}
+			<ExerciseEditor kind="draft" parentId={id} exercises={exercises.current} />
+		{/if}
 	</div>
 
 	<div class="row page-actions">

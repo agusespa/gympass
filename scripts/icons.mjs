@@ -17,10 +17,7 @@ function svg(rounded) {
 }
 
 // New artwork gets new URLs, including the icon Safari saves during installation.
-const hash = createHash('sha256')
-	.update(source)
-	.digest('hex')
-	.slice(0, 12);
+const hash = createHash('sha256').update(source).digest('hex').slice(0, 12);
 const directory = 'web/static/icons';
 mkdirSync(directory, { recursive: true });
 for (const file of readdirSync(directory)) {

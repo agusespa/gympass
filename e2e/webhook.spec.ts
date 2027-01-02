@@ -45,3 +45,22 @@ test('a webhook the server gave up on shows a toast once, until closed, with Ret
 	await expect(toast).toHaveText('Sending to the webhook again.');
 	expect(retried).toBe(1);
 });
+
+test("Retry doesn't claim success when the login has expired", async ({ page }) => {
+	await page.route('**/api/sync', async (route) => {
+		const res = await route.fetch();
+		await route.fulfill({
+			response: res,
+			json: { ...(await res.json()), webhook_failures: [failure('w1', 'Push')] }
+		});
+	});
+	// Cloudflare Access answers with its login page, as a success.
+	await page.route('**/api/webhook/retry', (route) =>
+		route.fulfill({ status: 200, contentType: 'text/html', body: '<html>Sign in</html>' })
+	);
+
+	await page.goto('/');
+	const toast = page.getByRole('status');
+	await toast.getByRole('button', { name: 'Retry' }).click();
+	await expect(toast).toContainText('Something went wrong');
+});

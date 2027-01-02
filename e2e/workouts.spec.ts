@@ -3,15 +3,15 @@ import {
 	addExercise,
 	addSet,
 	exercise,
-	exerciseId,
-	exerciseMenu,
 	expect,
 	fillSet,
 	finishWorkout,
 	folded,
+	newRoutine,
 	newWorkout,
 	saveRoutine,
 	serverData,
+	setsOf,
 	setText,
 	test,
 	uid,
@@ -105,11 +105,7 @@ test("log a workout, start from last time's values, edit and delete", async ({ p
 			const data = await serverData(request);
 			const again = data.workouts?.find((r) => r.name === `Push again ${id}`);
 			const first = data.workouts?.find((r) => r.name === `Push ${id}`);
-			const ex = data.workout_exercises?.find((e) => e.workout_id === first?.id);
-			const sets = (data.sets ?? [])
-				.filter((s) => s.workout_exercise_id === ex?.id && !s.deleted)
-				.sort((x, y) => Number(x.position) - Number(y.position))
-				.map((s) => [s.weight_kg, s.reps]);
+			const sets = setsOf(data, 'workout_exercises', bench, `Push ${id}`).map((s) => [s.weight_kg, s.reps]);
 			return {
 				deleted: again?.deleted,
 				finished: typeof first?.finished_at === 'number',
@@ -216,7 +212,12 @@ test('exercises are picked from the catalogue', async ({ page, request }) => {
 
 	// Or the equipment, and every word typed has to match.
 	await find.fill('crunch');
-	await expect(matches.locator('.match-name')).toHaveText(['Ab Crunch', 'Cable Crunch', 'Cable Oblique Crunch', 'Crunch']);
+	await expect(matches.locator('.match-name')).toHaveText([
+		'Ab Crunch',
+		'Cable Crunch',
+		'Cable Oblique Crunch',
+		'Crunch'
+	]);
 	await find.fill('crunch machine');
 	await expect(matches.locator('.match-name')).toHaveText(['Ab Crunch']);
 	await find.fill('zercher');
@@ -295,9 +296,7 @@ test('only checked-off sets count', async ({ page, request }) => {
 	const dips = 'Dip';
 
 	// A routine with three planned sets of rows and some dips.
-	await page.goto('/');
-	await page.getByRole('button', { name: 'New routine' }).click();
-	await setText(page.getByLabel('Routine name'), `Pull ${id}`);
+	await newRoutine(page, `Pull ${id}`);
 	await addExercise(page, row);
 	await setText(exercise(page, row).getByLabel('Reps set 1'), '10');
 	await exercise(page, row).getByRole('button', { name: 'Add set' }).click();
@@ -330,7 +329,7 @@ test('only checked-off sets count', async ({ page, request }) => {
 	await expect(page.getByText('Exercises', { exact: true }).locator('..')).toContainText('1');
 	await expect(page.getByText('Sets', { exact: true }).locator('..')).toContainText('2');
 	await expect(page.getByRole('list', { name: 'Exercises done' })).not.toContainText(dips);
-	await expect(page.getByTestId('unchecked')).toHaveText('2 unchecked sets won\'t count.');
+	await expect(page.getByTestId('unchecked')).toHaveText("2 unchecked sets won't count.");
 	await page.getByRole('button', { name: 'Save workout' }).click();
 	await expect(page).toHaveURL('/profile');
 
@@ -344,15 +343,9 @@ test('only checked-off sets count', async ({ page, request }) => {
 
 	// The server has the checkmarks too.
 	await expect
-		.poll(async () => {
-			const data = await serverData(request);
-			const w = data.workouts?.find((r) => r.name === `Pull ${id}`);
-			const ex = data.workout_exercises?.find((e) => e.workout_id === w?.id && e.exercise_id === exerciseId(row));
-			return (data.sets ?? [])
-				.filter((s) => s.workout_exercise_id === ex?.id && !s.deleted)
-				.sort((x, y) => Number(x.position) - Number(y.position))
-				.map((s) => s.done);
-		})
+		.poll(async () =>
+			setsOf(await serverData(request), 'workout_exercises', row, `Pull ${id}`).map((s) => s.done)
+		)
 		.toEqual([true, true, false]);
 });
 
@@ -375,7 +368,9 @@ test('an exercise menu near the bottom of the screen opens upward', async ({ pag
 	const last = exercise(page, 'Hip Thrust');
 	const button = last.getByRole('button', { name: 'Exercise options' });
 	// Put the last exercise's ⋯ button just above the bottom edge.
-	await button.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().bottom - window.innerHeight + 20));
+	await button.evaluate((el) =>
+		window.scrollBy(0, el.getBoundingClientRect().bottom - window.innerHeight + 20)
+	);
 	await button.click();
 	const menu = last.getByRole('menu');
 	// Let the grow-in animation finish before measuring.
@@ -450,15 +445,12 @@ test('a changed weight or rep count carries on to the sets after it', async ({ p
 	await expect.poll(weights).toEqual(['60', '67.5', '65', '70', '50']);
 
 	await expect
-		.poll(async () => {
-			const data = await serverData(request);
-			const workout = data.workouts?.find((r) => r.name === `Carry ${id}`);
-			const we = data.workout_exercises?.find((e) => e.workout_id === workout?.id);
-			return (data.sets ?? [])
-				.filter((s) => s.workout_exercise_id === we?.id && !s.deleted)
-				.sort((x, y) => Number(x.position) - Number(y.position))
-				.map((s) => [s.weight_kg, s.reps]);
-		})
+		.poll(async () =>
+			setsOf(await serverData(request), 'workout_exercises', bench, `Carry ${id}`).map((s) => [
+				s.weight_kg,
+				s.reps
+			])
+		)
 		.toEqual([
 			[60, 8],
 			[67.5, 6],
@@ -470,7 +462,15 @@ test('a changed weight or rep count carries on to the sets after it', async ({ p
 
 test('a long workout can be saved from the Finish screen without scrolling', async ({ page }) => {
 	const id = uid();
-	const names = ['Bench Press', 'Barbell Row', 'Arnold Press', 'Cable Fly', 'Face Pull', 'Barbell Curl', 'Cable Crunch'];
+	const names = [
+		'Bench Press',
+		'Barbell Row',
+		'Arnold Press',
+		'Cable Fly',
+		'Face Pull',
+		'Barbell Curl',
+		'Cable Crunch'
+	];
 	await newWorkout(page, `Long ${id}`);
 	for (const name of names) {
 		await addExercise(page, name);

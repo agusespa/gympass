@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 8181;
+// Override when something else already uses it, e.g. another checkout.
+const PORT = Number(process.env.PORT ?? 8181);
 
 export default defineConfig({
 	testDir: 'e2e',

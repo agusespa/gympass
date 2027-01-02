@@ -20,8 +20,8 @@
 		`Week of ${shortDate(w.start)}: ${count(w)}${missed(i) ? ', goal missed' : ''}`;
 </script>
 
-<section class="card chart" aria-label="Weekly workouts">
-	<div class="head">
+<section class="card chart-card" aria-label="Weekly workouts">
+	<div class="chart-head">
 		<span class="muted">{index === weeks.length - 1 ? 'This week' : `Week of ${shortDate(shown.start)}`}</span
 		>
 		<strong class:missed={missed(index)} data-testid="week-workouts">{count(shown)}</strong>
@@ -46,7 +46,7 @@
 			</button>
 		{/each}
 	</div>
-	<div class="axis muted" aria-hidden="true">
+	<div class="chart-axis muted" aria-hidden="true">
 		<span>{shortDate(weeks[0].start)}</span>
 		<span>{shortDate(weeks[Math.floor(weeks.length / 2)].start)}</span>
 		<span>This week</span>
@@ -54,31 +54,6 @@
 </section>
 
 <style>
-	.chart {
-		padding: 0.9rem 0.9rem 0.6rem;
-	}
-
-	.head {
-		display: flex;
-		align-items: baseline;
-		gap: 0.5rem;
-		margin-bottom: 0.75rem;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.head strong {
-		font-size: 1.1rem;
-		font-weight: 700;
-	}
-
-	.head .muted {
-		font-size: 0.85rem;
-	}
-
-	.head .muted:first-child {
-		margin-right: auto;
-	}
-
 	.plot {
 		display: flex;
 		align-items: stretch;
@@ -119,13 +94,6 @@
 		}
 	}
 
-	@media (prefers-reduced-motion: reduce) {
-		.bar {
-			transition: none;
-			animation: none;
-		}
-	}
-
 	/* A sliver marks weeks with nothing logged, so the gap reads as zero rather than missing. */
 	.bar.empty {
 		height: 2px !important;
@@ -152,14 +120,7 @@
 		background: var(--danger);
 	}
 
-	.head strong.missed {
+	.chart-head strong.missed {
 		color: var(--danger);
-	}
-
-	.axis {
-		display: flex;
-		justify-content: space-between;
-		padding-top: 0.35rem;
-		font-size: 0.72rem;
 	}
 </style>

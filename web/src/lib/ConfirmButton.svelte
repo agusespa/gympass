@@ -1,31 +1,17 @@
 <script lang="ts">
-	import Modal from './Modal.svelte';
+	import type { ComponentProps } from 'svelte';
+	import ConfirmModal from './ConfirmModal.svelte';
 
 	/**
 	 * Destructive button that asks in a modal instead of using window.confirm,
 	 * which some browsers (and embedded webviews) block.
 	 */
-	let {
-		label,
-		confirmLabel = 'Delete',
-		message = "This can't be undone.",
-		onconfirm
-	}: { label: string; confirmLabel?: string; message?: string; onconfirm: () => unknown } = $props();
+	let { label, ...confirm }: { label: string } & Omit<ComponentProps<typeof ConfirmModal>, 'title'> =
+		$props();
 
-	let modal: Modal;
+	let modal: ConfirmModal;
 </script>
 
 <button class="danger" onclick={() => modal.open()}>{label}</button>
 
-<Modal bind:this={modal} title={`${label}?`} {message}>
-	{#snippet buttons(close)}
-		<button onclick={close}>Cancel</button>
-		<button
-			class="destructive"
-			onclick={async () => {
-				close();
-				await onconfirm();
-			}}>{confirmLabel}</button
-		>
-	{/snippet}
-</Modal>
+<ConfirmModal bind:this={modal} title={`${label}?`} {...confirm} />

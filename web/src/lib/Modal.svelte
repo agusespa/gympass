@@ -138,11 +138,4 @@
 			opacity: 0;
 		}
 	}
-
-	@media (prefers-reduced-motion: reduce) {
-		dialog[open],
-		dialog[open]::backdrop {
-			animation: none;
-		}
-	}
 </style>

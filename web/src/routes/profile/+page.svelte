@@ -7,12 +7,13 @@
 	import { navigating } from '$app/state';
 	import type { Measurement, Workout } from '#lib/db.ts';
 	import { addDays, isoDate, parseIso, today } from '#lib/dates.ts';
-	import { duration, durationLabel, kg, kg1, longDate, plural, setLabel, shortDate } from '#lib/format.ts';
+	import { duration, kg1, longDate, plural, setLabel, shortDate } from '#lib/format.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { deltaLabel, latest, measureLabel, type MeasureKey } from '#lib/measurements.ts';
 	import { getWeeklyGoal, listMeasurements, listWorkouts } from '#lib/repo.ts';
 	import {
 		behindGoal,
+		bestSet,
 		exerciseStats,
 		loadHistory,
 		recentRecords,
@@ -25,10 +26,14 @@
 	import { syncNeedsAttention } from '#lib/sync.svelte.ts';
 	import WeeklyChart from '#lib/WeeklyChart.svelte';
 
-	const workouts = live(listWorkouts, [] as Workout[], 'workouts');
-	const history = live(loadHistory, { workoutDates: [], performances: [] } as History, 'history');
-	const goal = live(getWeeklyGoal, 0, 'goal');
-	const checkIns = live(listMeasurements, [] as Measurement[], 'check-ins');
+	const workouts = live({ query: listWorkouts, initial: [] as Workout[], name: 'workouts' });
+	const history = live({
+		query: loadHistory,
+		initial: { workoutDates: [], performances: [] } as History,
+		name: 'history'
+	});
+	const goal = live({ query: getWeeklyGoal, initial: 0, name: 'goal' });
+	const checkIns = live({ query: listMeasurements, initial: [] as Measurement[], name: 'check-ins' });
 	/** The Body card's measurements, those of them ever logged. */
 	const CARD: MeasureKey[] = ['weight_kg', 'waist_cm'];
 	const body = $derived(latest(checkIns.current).filter((l) => CARD.includes(l.measure.key)));
@@ -46,21 +51,14 @@
 	const newSince = addDays(todayIso, -14);
 
 	function recordText(r: RecentRecord): string {
-		const s = r.record.set;
-		if (r.kind === 'reps') return `${s.reps} reps`;
-		if (r.kind === 'time') return durationLabel(s.duration_seconds);
 		if (r.kind === 'e1rm') return `${kg1(r.record.value)} kg est. 1RM`;
-		return `${kg(s.weight_kg)} kg × ${s.reps}`;
+		return setLabel(r.record.set, r.timed);
 	}
 
 	function exerciseLine(x: ExerciseStats): string {
 		const sessions = `${x.sessions} ${plural(x.sessions, 'session')}`;
-		const h = x.heaviest?.set;
-		if (h?.weight_kg) return `${sessions} · best ${setLabel(h, x.timed)}`;
-		if (x.timed)
-			return x.longest ? `${sessions} · best ${durationLabel(x.longest.set.duration_seconds)}` : sessions;
-		if (x.mostReps) return `${sessions} · best ${x.mostReps.set.reps} reps`;
-		return sessions;
+		const best = bestSet(x);
+		return best ? `${sessions} · best ${setLabel(best.set, x.timed)}` : sessions;
 	}
 
 	const exerciseHref = (key: string) => `/exercises/${encodeURIComponent(key)}`;
@@ -105,7 +103,7 @@
 	}
 </script>
 
-<div class="title-row">
+<div class="title-row glass">
 	<h1 class="large-title">Profile</h1>
 	<a class="settings" href="/profile/settings" aria-label="Settings">
 		<svg viewBox="0 0 24 24" aria-hidden="true">
@@ -221,7 +219,7 @@
 			<span class="muted">Weight, body fat and circumferences</span>
 		</span>
 	{/if}
-	<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+	<svg class="row-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
 </a>
 
 <h2 class="section-title">Records</h2>
@@ -258,7 +256,7 @@
 						<strong>{x.name}</strong>
 						<span class="muted">{exerciseLine(x)}</span>
 					</span>
-					<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+					<svg class="row-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
 				</a>
 			</li>
 		{/each}
@@ -276,9 +274,6 @@
 		justify-content: space-between;
 		margin: calc(-1 * (env(safe-area-inset-top) + 1.6rem)) -1rem var(--below-bar);
 		padding: calc(env(safe-area-inset-top) + 1.6rem) 1rem 0.5rem;
-		background: var(--bar);
-		-webkit-backdrop-filter: var(--bar-filter);
-		backdrop-filter: var(--bar-filter);
 		border-bottom: 1px solid var(--border);
 	}
 
@@ -301,46 +296,16 @@
 		position: absolute;
 		top: 8px;
 		right: 7px;
-		width: 9px;
-		height: 9px;
-		border-radius: 50%;
-		background: var(--danger);
 	}
 
-	.settings svg,
-	.chevron {
+	.settings svg {
 		width: 24px;
 		height: 24px;
 		stroke-width: 1.8;
 	}
 
-	/* 2×2 on phones, so a big total like "12,480 kg" still fits. */
-	.stats {
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 0.5rem;
-		margin: 0 0 0.75rem;
-	}
-
-	.stats div {
-		background: var(--surface);
-		border-radius: var(--radius);
-		padding: 0.7rem 0.4rem;
-		text-align: center;
-		min-width: 0;
-	}
-
-	.stats dt {
-		font-size: 0.75rem;
-		color: var(--muted);
-	}
-
 	.stats dd {
-		margin: 0.2rem 0 0;
 		font-size: 1.25rem;
-		font-weight: 600;
-		white-space: nowrap;
-		font-variant-numeric: tabular-nums;
 	}
 
 	.stats dd.met {
@@ -358,44 +323,6 @@
 		opacity: 0.7;
 	}
 
-	.list {
-		list-style: none;
-		margin: 0 0 0.75rem;
-		padding: 0 0.9rem;
-	}
-
-	.list li + li {
-		border-top: 1px solid var(--border);
-	}
-
-	.list a {
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-		padding: 0.7rem 0;
-		color: inherit;
-	}
-
-	.list a:active {
-		opacity: 0.7;
-	}
-
-	.row-main {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 0.1rem;
-	}
-
-	.row-main strong {
-		font-weight: 600;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.row-main .muted,
 	.row-side .muted {
 		font-size: 0.88rem;
 	}
@@ -407,22 +334,10 @@
 		white-space: nowrap;
 	}
 
-	.chevron {
-		width: 18px;
-		height: 18px;
-		color: var(--muted);
-		flex: none;
-	}
-
 	.body {
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;
-		color: inherit;
-	}
-
-	.body:active {
-		opacity: 0.7;
 	}
 
 	.body-stats {
@@ -555,20 +470,9 @@
 		font-weight: 600;
 	}
 
-	.section-title {
-		font-size: 1.3rem;
-		font-weight: 600;
-		margin: 1.25rem 0 0.75rem;
-	}
-
 	.workout {
 		display: block;
 		padding: 1.1rem;
-		color: inherit;
-	}
-
-	.workout:active {
-		opacity: 0.7;
 	}
 
 	.workout strong {

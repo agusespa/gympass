@@ -47,7 +47,10 @@ test('log, chart and edit body measurements', async ({ page, request }) => {
 
 	// Today's check-in syncs to the server with the measurements not taken as 0.
 	await expect
-		.poll(async () => (await serverData(request)).measurements?.filter((m) => !m.deleted && m.weight_kg === 82.5).length)
+		.poll(
+			async () =>
+				(await serverData(request)).measurements?.filter((m) => !m.deleted && m.weight_kg === 82.5).length
+		)
 		.toBe(1);
 	const saved = (await serverData(request)).measurements!.find((m) => m.weight_kg === 82.5)!;
 	expect(saved.chest_cm).toBe(0);

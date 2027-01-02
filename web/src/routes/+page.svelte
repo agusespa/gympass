@@ -13,9 +13,9 @@
 		type RoutineSummary
 	} from '#lib/repo.ts';
 
-	const routines = live(listRoutines, [] as RoutineSummary[], 'routines');
+	const routines = live({ query: listRoutines, initial: [] as RoutineSummary[], name: 'routines' });
 	/** Not remembered: it decides where to go, so it has to be current. */
-	const running = live(listRunningWorkouts, [] as Workout[]);
+	const running = live({ query: listRunningWorkouts, initial: [] as Workout[] });
 
 	const todayLabel = new Date().toLocaleDateString(undefined, {
 		weekday: 'long',

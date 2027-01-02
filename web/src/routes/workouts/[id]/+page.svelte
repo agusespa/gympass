@@ -84,7 +84,7 @@
 		<div class="page-details">
 			<NameInput label="Workout name" value={w.name} onsave={(name) => updateWorkout(id, { name })} />
 			<input
-				class="date"
+				class="date-input"
 				type="date"
 				aria-label="Workout date"
 				value={w.date}
@@ -104,11 +104,13 @@
 		</TopBar>
 	{/if}
 
-	{#if running || editing}
+	{#if !exercises.loaded}
+		<!-- Still reading them. -->
+	{:else if running || editing}
 		{#key id}
-			<ExerciseEditor kind="workout" parentId={id} collapseDone={running} />
+			<ExerciseEditor kind="workout" parentId={id} exercises={exercises.current} collapseDone={running} />
 		{/key}
-	{:else if exercises.loaded}
+	{:else}
 		<div class="summary">
 			<WorkoutSummary exercises={exercises.current} />
 		</div>
@@ -125,13 +127,6 @@
 {/if}
 
 <style>
-	.date {
-		width: auto;
-		background: var(--surface);
-		border-color: transparent;
-		margin-top: 0.4rem;
-	}
-
 	/* Same size as the name in a running workout's bar (.page-name.compact). */
 	h1 {
 		margin: 0;

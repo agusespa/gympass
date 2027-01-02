@@ -31,7 +31,7 @@
 	} = $props();
 </script>
 
-<div class="topbar">
+<div class="topbar glass">
 	<div class="row">
 		{#if showBack}
 			<button class="back" aria-label="Back" onclick={() => goBack(fallback)}>
@@ -79,9 +79,6 @@
 		margin: calc(-1 * (env(safe-area-inset-top) + 1rem)) -1rem 0;
 		/* The 44px row lines up with the tab screens' title row (e.g. the Profile settings icon). */
 		padding: calc(env(safe-area-inset-top) + 1.55rem) 1rem 0.35rem;
-		background: var(--bar);
-		-webkit-backdrop-filter: var(--bar-filter);
-		backdrop-filter: var(--bar-filter);
 		border-bottom: 1px solid var(--border);
 	}
 

@@ -4,7 +4,7 @@
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { fly } from 'svelte/transition';
-	import { motion } from '#lib/motion.ts';
+	import { motion, reduceMotion } from '#lib/motion.ts';
 	import { installErrorToasts } from '#lib/errors.ts';
 	import PullToRefresh from '#lib/PullToRefresh.svelte';
 	import { startSync, syncNeedsAttention } from '#lib/sync.svelte.ts';
@@ -24,11 +24,10 @@
 	 */
 	const insecure = typeof window !== 'undefined' && !window.isSecureContext;
 
+	const TABS = ['/', '/profile'];
 	const onProfile = $derived(page.url.pathname.startsWith('/profile'));
 	/** Tabs show only on the two tab screens; workout and routine screens use their back button. */
-	const showTabs = $derived(page.url.pathname === '/' || page.url.pathname === '/profile');
-
-	const TABS = ['/', '/profile'];
+	const showTabs = $derived(TABS.includes(page.url.pathname));
 
 	// Switching tabs slides the page toward the tab that was tapped (Safari 18+, Chrome);
 	// browsers without view transitions just switch.
@@ -37,8 +36,7 @@
 		if (nav.type === 'popstate') return;
 		const from = TABS.indexOf(nav.from?.url.pathname ?? '');
 		const to = TABS.indexOf(nav.to?.url.pathname ?? '');
-		if (from < 0 || to < 0 || from === to || !document.startViewTransition) return;
-		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		if (from < 0 || to < 0 || from === to || reduceMotion || !document.startViewTransition) return;
 		document.documentElement.dataset.tabDir = to > from ? 'forward' : 'back';
 		return new Promise((resolve) => {
 			const t = document.startViewTransition(async () => {
@@ -66,7 +64,7 @@
 {#if toast.current}
 	{@const t = toast.current}
 	<div
-		class="toast"
+		class="toast glass floating"
 		class:above-tabs={showTabs}
 		role="status"
 		in:fly={{ y: 24, duration: motion(220) }}
@@ -87,7 +85,7 @@
 {#if showTabs}
 	<!-- Only on the tab screens: a pull on a workout screen would get in the way of editing sets. -->
 	<PullToRefresh />
-	<nav class="tabbar" style="--tab: {onProfile ? 1 : 0}">
+	<nav class="tabbar glass floating" style="--tab: {onProfile ? 1 : 0}">
 		<span class="indicator" aria-hidden="true"></span>
 		<a href="/" class:active={!onProfile} aria-current={!onProfile ? 'page' : undefined}>
 			<!-- The app icon's dumbbell (scripts/icon.svg) scaled down, filled like the icon. -->
@@ -154,10 +152,6 @@
 		width: min(calc(100% - 32px), 400px);
 		padding: 0.4rem 0.4rem 0.4rem 1rem;
 		border-radius: 14px;
-		background: var(--bar);
-		-webkit-backdrop-filter: var(--bar-filter);
-		backdrop-filter: var(--bar-filter);
-		box-shadow: var(--bar-edge), var(--bar-shadow);
 		font-size: 0.95rem;
 	}
 
@@ -204,10 +198,6 @@
 		/* Kept out of the page slide; only its live state is shown so the pill can glide. */
 		view-transition-name: tabbar;
 		border-radius: 999px;
-		background: var(--bar);
-		-webkit-backdrop-filter: var(--bar-filter);
-		backdrop-filter: var(--bar-filter);
-		box-shadow: var(--bar-edge), var(--bar-shadow);
 	}
 
 	.tabbar a {
@@ -236,10 +226,6 @@
 		position: absolute;
 		top: 6px;
 		left: calc(50% + 9px);
-		width: 9px;
-		height: 9px;
-		border-radius: 50%;
-		background: var(--danger);
 	}
 
 	.tabbar a:active {
@@ -276,11 +262,5 @@
 		background: var(--bar-active);
 		transform: translateX(calc(var(--tab) * 100%));
 		transition: transform 0.38s cubic-bezier(0.3, 1.3, 0.5, 1);
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.indicator {
-			transition: none;
-		}
 	}
 </style>

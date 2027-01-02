@@ -97,7 +97,7 @@
 </script>
 
 <div
-	class="ptr"
+	class="ptr glass floating"
 	class:dragging
 	class:ready
 	class:refreshing
@@ -124,10 +124,6 @@
 		width: 40px;
 		height: 40px;
 		border-radius: 999px;
-		background: var(--bar);
-		-webkit-backdrop-filter: var(--bar-filter);
-		backdrop-filter: var(--bar-filter);
-		box-shadow: var(--bar-edge), var(--bar-shadow);
 		color: var(--muted);
 		opacity: var(--progress);
 		transform: translate(-50%, calc(var(--pull) - 44px));
@@ -173,16 +169,6 @@
 	@keyframes spin {
 		to {
 			transform: rotate(1turn);
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.ptr {
-			transition: none;
-		}
-
-		.refreshing svg {
-			animation: none;
 		}
 	}
 </style>

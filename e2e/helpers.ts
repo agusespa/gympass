@@ -1,6 +1,9 @@
 import { test as base, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { addDays, isoDate, today } from '../web/src/lib/dates.ts';
 
-export { expect };
+export { expect, isoDate };
+
+export const isoDaysAgo = (days: number) => addDays(today(), -days);
 
 /**
  * Tests share one server database, and every exercise comes from the same
@@ -14,7 +17,13 @@ export const test = base.extend<{ cleanSlate: void }>({
 			const data = await serverData(request);
 			const now = Date.now();
 			const changes: Record<string, Row[]> = {};
-			for (const table of ['workouts', 'workout_exercises', 'routines', 'routine_exercises', 'measurements']) {
+			for (const table of [
+				'workouts',
+				'workout_exercises',
+				'routines',
+				'routine_exercises',
+				'measurements'
+			]) {
 				const rows = (data[table] ?? []).filter((r) => !r.deleted);
 				if (rows.length > 0) {
 					changes[table] = rows.map((r) => ({
@@ -25,8 +34,7 @@ export const test = base.extend<{ cleanSlate: void }>({
 				}
 			}
 			if (Object.keys(changes).length > 0) {
-				const res = await request.post('/api/sync', { data: { cursor: 0, changes } });
-				expect(res.ok()).toBe(true);
+				await pushChanges(request, changes);
 			}
 			await use();
 		},
@@ -43,9 +51,60 @@ export type Row = Record<string, unknown> & { id: string; deleted: boolean };
 
 /** Everything the server has, by table. */
 export async function serverData(request: APIRequestContext): Promise<Record<string, Row[]>> {
-	const res = await request.post('/api/sync', { data: { cursor: 0, changes: {} } });
+	return pushChanges(request, {});
+}
+
+/** Sync rows from another device. Returns everything the server then has, by table. */
+export async function pushChanges(
+	request: APIRequestContext,
+	changes: Record<string, object[]>
+): Promise<Record<string, Row[]>> {
+	const res = await request.post('/api/sync', { data: { cursor: 0, changes } });
 	expect(res.ok()).toBe(true);
-	return (await res.json()).changes;
+	const body = await res.json();
+	expect(body.rejected ?? []).toEqual([]);
+	return body.changes;
+}
+
+/** A new row, as another device would sync it. */
+export function row<T extends object>(fields: T) {
+	return { id: crypto.randomUUID(), updated_at: Date.now(), deleted: false, ...fields };
+}
+
+/** The rows of a finished workout with one exercise, every set checked off. */
+export function finishedWorkout(
+	name: string,
+	date: string,
+	exerciseName: string,
+	sets: { reps?: number; weight_kg?: number; duration_seconds?: number }[]
+) {
+	const now = Date.now();
+	const workout = row({ name, date, started_at: now, finished_at: now });
+	const exercise = row({
+		workout_id: workout.id,
+		exercise_id: exerciseId(exerciseName),
+		position: 1,
+		superset_id: null
+	});
+	return {
+		workouts: [workout],
+		workout_exercises: [exercise],
+		sets: sets.map((set, i) =>
+			row({
+				workout_exercise_id: exercise.id,
+				position: i + 1,
+				reps: 0,
+				weight_kg: 0,
+				duration_seconds: 0,
+				rep_min: 0,
+				rep_max: 0,
+				rest_seconds: 120,
+				warmup: false,
+				done: true,
+				...set
+			})
+		)
+	};
 }
 
 /** Load the app and wait for the service worker to control the page. */
@@ -54,7 +113,9 @@ export async function openApp(page: Page, path = '/') {
 	await page.evaluate(async () => {
 		await navigator.serviceWorker.ready;
 		if (!navigator.serviceWorker.controller) {
-			await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }));
+			await new Promise((r) =>
+				navigator.serviceWorker.addEventListener('controllerchange', r, { once: true })
+			);
 		}
 	});
 }
@@ -71,10 +132,20 @@ export async function setText(input: ReturnType<Page['getByLabel']>, value: stri
 	await input.blur();
 }
 
+/** Open the editor on a new routine with this name. */
+export async function newRoutine(page: Page, name: string) {
+	await page.goto('/');
+	await page.getByRole('button', { name: 'New routine' }).click();
+	await setText(page.getByLabel('Routine name'), name);
+}
+
 /** Add a catalogue exercise by its name. */
 export async function addExercise(page: Page, name: string) {
 	await page.getByLabel('Find exercise').fill(name);
-	await page.getByRole('list', { name: 'Matching exercises' }).getByRole('button', { name, exact: true }).click();
+	await page
+		.getByRole('list', { name: 'Matching exercises' })
+		.getByRole('button', { name, exact: true })
+		.click();
 	await expect(exercise(page, name)).toBeVisible();
 }
 
@@ -83,9 +154,38 @@ export function exerciseId(name: string): string {
 	return name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 }
 
-/** The live entry for an exercise in a workout or routine; each test starts with none. */
-export function entryOf(data: Record<string, Row[]>, table: 'workout_exercises' | 'routine_exercises', name: string) {
-	return data[table]?.find((e) => !e.deleted && e.exercise_id === exerciseId(name));
+/** The live entry for an exercise, in the workout or routine called `parent` or, without it, in any. */
+export function entryOf(
+	data: Record<string, Row[]>,
+	table: 'workout_exercises' | 'routine_exercises',
+	name: string,
+	parent?: string
+) {
+	const [parents, key] =
+		table === 'workout_exercises'
+			? (['workouts', 'workout_id'] as const)
+			: (['routines', 'routine_id'] as const);
+	const parentId = data[parents]?.find((p) => p.name === parent)?.id;
+	return data[table]?.find(
+		(e) => !e.deleted && e.exercise_id === exerciseId(name) && (parent === undefined || e[key] === parentId)
+	);
+}
+
+/** The live sets of such an entry, in order. */
+export function setsOf(
+	data: Record<string, Row[]>,
+	exercises: 'workout_exercises' | 'routine_exercises',
+	name: string,
+	parent?: string
+) {
+	const id = entryOf(data, exercises, name, parent)?.id;
+	const [table, key] =
+		exercises === 'workout_exercises'
+			? (['sets', 'workout_exercise_id'] as const)
+			: (['routine_sets', 'routine_exercise_id'] as const);
+	return (data[table] ?? [])
+		.filter((s) => s[key] === id && !s.deleted)
+		.sort((a, b) => Number(a.position) - Number(b.position));
 }
 
 export function exercise(page: Page, name: string) {
@@ -135,7 +235,9 @@ export async function exerciseMenu(page: Page, ex: string, item: string) {
 
 /** Exercise names on the page, in display order. */
 export async function exerciseOrder(page: Page): Promise<string[]> {
-	return page.locator('section[aria-label]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? ''));
+	return page
+		.locator('section[aria-label]')
+		.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? ''));
 }
 
 /** Tap Save in the routine editor, which returns to the start screen. */

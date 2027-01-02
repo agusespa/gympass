@@ -21,13 +21,14 @@ import {
 	type WorkoutSet
 } from './db';
 import { today } from './dates';
-import { trimName } from './exercise-key';
 import { MAX_DURATION_SECONDS, MAX_REPS, MAX_TEXT_LEN, MAX_WEEKLY_GOAL, MAX_WEIGHT_KG } from './limits';
 import { MEASURES, type MeasureKey } from './measurements';
 import { progression, type Progression } from './progression';
 
 /** A draft is a routine being edited (openDraft). */
 export type Kind = 'workout' | 'routine' | 'draft';
+/** What the exercise editor edits: a routine is edited as a draft. */
+export type EditedKind = Exclude<Kind, 'routine'>;
 
 export interface SetView {
 	id: string;
@@ -98,18 +99,18 @@ function changed() {
 
 let lastStamp = 0;
 /** Strictly increasing ms timestamp, so two quick edits of one row never tie. */
-export function stamp(): number {
+function stamp(): number {
 	lastStamp = Math.max(Date.now(), lastStamp + 1);
 	return lastStamp;
 }
 
-export function uuid(): string {
+function uuid(): string {
 	return crypto.randomUUID();
 }
 
 /** A user-typed name as the server accepts it: trimmed, at most MAX_TEXT_LEN code points. */
-export function cleanName(name: string): string {
-	return Array.from(trimName(name)).slice(0, MAX_TEXT_LEN).join('');
+function cleanName(name: string): string {
+	return Array.from(name.trim()).slice(0, MAX_TEXT_LEN).join('');
 }
 
 function clamp(n: number, max: number): number {
@@ -121,9 +122,8 @@ function fresh<T extends object>(row: T): T & Synced {
 }
 
 /**
- * A row whose id comes from what it describes (the settings singleton), so
- * every device writes the same row. Putting it
- * replaces any earlier version, deleted or not.
+ * A row with a fixed id (the settings singleton), so every device writes the
+ * same row. Putting it replaces any earlier version, deleted or not.
  */
 function keyed<T extends object>(id: string, row: T): T & Synced {
 	return { ...row, id, updated_at: stamp(), deleted: false, dirty: 1 } as T & Synced;
@@ -304,7 +304,7 @@ export async function listRoutines(): Promise<RoutineSummary[]> {
 	return routines.map((r) => ({ ...r, exercise_count: counts.get(r.id) ?? 0 }));
 }
 
-export function getRoutine(id: string): Promise<Routine | undefined> {
+function getRoutine(id: string): Promise<Routine | undefined> {
 	return getLive<Routine>(db.routines, id);
 }
 
@@ -613,16 +613,8 @@ export async function addSet(kind: Kind, exerciseId: string) {
 export async function updateSet(
 	kind: Kind,
 	id: string,
-	changes: Partial<
-		Pick<SetRow, 'reps' | 'warmup' | 'rest_seconds'> & {
-			/** Workout sets only. */
-			weight_kg: number;
-			done: boolean;
-			duration_seconds: number;
-			rep_min: number;
-			rep_max: number;
-		}
-	>
+	/** weight_kg and done are for workout sets only. */
+	changes: Partial<Omit<SetView, 'id' | 'position'>>
 ) {
 	const bounded = boundNumbers(changes);
 	if (bounded.rep_max !== undefined) {
@@ -755,11 +747,9 @@ export async function unlink(kind: Kind, parentId: string, exerciseId: string) {
 		const t = tables(kind);
 		const i = block.items.findIndex((e) => e.id === exerciseId);
 		await patch(t.ex, exerciseId, { superset_id: null });
-		const after = block.items.slice(i + 1);
-		if (after.length > 0) {
-			const group = after.length > 1 ? uuid() : null;
-			for (const e of after) await patch(t.ex, e.id, { superset_id: group });
-		}
+		const group = uuid();
+		for (const e of block.items.slice(i + 1)) await patch(t.ex, e.id, { superset_id: group });
+		// Either side may be left with a single exercise, which is no superset.
 		await normalizeSupersets(kind, parentId);
 	});
 }

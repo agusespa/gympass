@@ -175,29 +175,7 @@
 
 <style>
 	.stats {
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 0.5rem;
 		margin: 1rem 0;
-	}
-
-	.stats div {
-		background: var(--surface);
-		border-radius: var(--radius);
-		padding: 0.7rem 0.5rem;
-		text-align: center;
-	}
-
-	.stats dt {
-		font-size: 0.75rem;
-		color: var(--muted);
-	}
-
-	.stats dd {
-		margin: 0.2rem 0 0;
-		font-size: 1.1rem;
-		font-weight: 600;
-		white-space: nowrap;
 	}
 
 	.exercises {

@@ -3,6 +3,7 @@
  * up after a few failed tries. Sync reports those failures; this shows each one
  * once, in a toast that stays until closed, with a Retry that queues them all again.
  */
+import { apiPost } from './api';
 import { db } from './db';
 import { showToast } from './toast.svelte.ts';
 
@@ -38,13 +39,7 @@ export async function reportWebhookFailures(failures: WebhookFailure[]): Promise
 }
 
 async function retryWebhooks(): Promise<void> {
-	const res = await fetch('/api/webhook/retry', {
-		method: 'POST',
-		headers: { Accept: 'application/json' },
-		credentials: 'same-origin',
-		redirect: 'manual',
-		cache: 'no-store'
-	});
-	if (!res.ok) throw new Error(`webhook retry failed (${res.status || 'login expired'})`);
+	const res = await apiPost('/api/webhook/retry');
+	if (!res?.ok) throw new Error(`webhook retry failed (${res?.status ?? 'login expired'})`);
 	showToast({ message: 'Sending to the webhook again.' });
 }

@@ -10,12 +10,12 @@
 	import TopBar from '#lib/TopBar.svelte';
 
 	const id = $derived(page.params.id === 'new' ? null : (page.params.id ?? null));
-	const existing = live(
-		() => id,
-		async (k) => (k ? ((await getMeasurement(k)) ?? null) : null),
-		null as Measurement | null
-	);
-	const checkIns = live(listMeasurements, [] as Measurement[]);
+	const existing = live({
+		key: () => id,
+		query: async (k) => (k ? getMeasurement(k) : undefined),
+		initial: undefined as Measurement | undefined
+	});
+	const checkIns = live({ query: listMeasurements, initial: [] as Measurement[] });
 
 	/** The last value of each measurement from other check-ins. */
 	const last = $derived(
@@ -66,7 +66,14 @@
 <TopBar title={id ? 'Check-in' : 'New check-in'} fallback="/profile/body">
 	<!-- Under the back button. A new check-in is always today. -->
 	{#if id && existing.current}
-		<input class="date" type="date" aria-label="Check-in date" bind:value={date} max={today()} required />
+		<input
+			class="date-input"
+			type="date"
+			aria-label="Check-in date"
+			bind:value={date}
+			max={today()}
+			required
+		/>
 	{/if}
 </TopBar>
 
@@ -140,13 +147,6 @@
 <style>
 	form {
 		margin-top: var(--below-bar);
-	}
-
-	.date {
-		width: auto;
-		background: var(--surface);
-		border-color: transparent;
-		margin-top: 0.4rem;
 	}
 
 	.fields {

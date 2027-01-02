@@ -29,42 +29,40 @@ export function forget(name: string) {
 }
 
 /**
- * Reactive wrapper around a Dexie live query. `key`, when given, is read
- * reactively; the query re-runs when it changes or when the underlying
- * tables change. `name` remembers the result between visits: use the same name only for
- * the same query, and none for a form that copies the value into its fields.
+ * Reactive wrapper around a Dexie live query: it runs again when the tables it read change,
+ * or when `key`, which is read reactively and passed to it, does. `name` remembers the result
+ * between visits: use the same name only for the same query, and none for a form that copies
+ * the value into its fields.
  */
-export function live<T>(query: () => Promise<T>, initial: T, name?: string): Live<T>;
-export function live<K, T>(
-	key: () => K,
-	query: (k: K) => Promise<T>,
-	initial: T,
-	name?: (k: K) => string | undefined
-): Live<T>;
-export function live<K, T>(
-	...args:
-		[() => Promise<T>, T, string?] | [() => K, (k: K) => Promise<T>, T, ((k: K) => string | undefined)?]
-): Live<T> {
-	type Keyed = [() => K, (k: K) => Promise<T>, T, ((k: K) => string | undefined)?];
-	const [key, query, initial, nameOf] = (
-		typeof args[1] === 'function' ? args : [() => undefined, args[0], args[1], () => args[2]]
-	) as Keyed;
-	const firstName = nameOf?.(key());
+export function live<K, T>({
+	key,
+	query,
+	initial,
+	name
+}: {
+	key?: () => K;
+	query: (k: K) => Promise<T>;
+	initial: T;
+	name?: string | ((k: K) => string | undefined);
+}): Live<T> {
+	const readKey = () => key?.() as K;
+	const nameOf = (k: K) => (typeof name === 'function' ? name(k) : name);
+	const firstName = nameOf(readKey());
 	const known = firstName !== undefined && remembered.has(firstName);
 	let value = $state<T>(known ? (remembered.get(firstName) as T) : initial);
 	let loaded = $state(known);
 	let fresh = $state(false);
 	$effect(() => {
-		const k = key();
-		const name = nameOf?.(k);
+		const k = readKey();
+		const queryName = nameOf(k);
 		fresh = false;
-		if (name !== undefined && name !== firstName && remembered.has(name)) {
-			value = remembered.get(name) as T;
+		if (queryName !== undefined && queryName !== firstName && remembered.has(queryName)) {
+			value = remembered.get(queryName) as T;
 			loaded = true;
 		}
 		const sub = liveQuery(() => query(k)).subscribe({
 			next: (v) => {
-				if (name !== undefined) remember(name, v);
+				if (queryName !== undefined) remember(queryName, v);
 				value = v;
 				loaded = true;
 				fresh = true;

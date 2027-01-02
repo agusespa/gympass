@@ -7,7 +7,11 @@
 	import { exerciseSessions, exerciseStats, loadHistory, type History } from '#lib/stats.ts';
 
 	const key = $derived(page.params.name ?? '');
-	const history = live(loadHistory, { workoutDates: [], performances: [] } as History, 'history');
+	const history = live({
+		query: loadHistory,
+		initial: { workoutDates: [], performances: [] } as History,
+		name: 'history'
+	});
 
 	const stats = $derived(exerciseStats(history.current).find((x) => x.key === key));
 	const sessions = $derived(exerciseSessions(history.current, key));
@@ -35,20 +39,20 @@
 
 {#if stats}
 	<dl class="stats" aria-label="Bests">
-		{#if weighted}
+		{#if stats.heaviest}
 			<div>
 				<dt>Heaviest</dt>
 				<dd data-testid="best-weight">
-					{kg(stats.heaviest?.set.weight_kg ?? 0)} kg<small
-						>× {timed
-							? durationLabel(stats.heaviest?.set.duration_seconds ?? 0)
-							: stats.heaviest?.set.reps}</small
+					{kg(stats.heaviest.set.weight_kg)} kg<small
+						>× {timed ? durationLabel(stats.heaviest.set.duration_seconds) : stats.heaviest.set.reps}</small
 					>
 				</dd>
 			</div>
+		{/if}
+		{#if stats.bestE1rm}
 			<div>
 				<dt>Est. 1RM</dt>
-				<dd data-testid="best-e1rm">{kg1(stats.bestE1rm?.value ?? 0)} kg</dd>
+				<dd data-testid="best-e1rm">{kg1(stats.bestE1rm.value)} kg</dd>
 			</div>
 		{/if}
 		{#if timed}
@@ -95,32 +99,9 @@
 
 <style>
 	.stats {
-		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
 		grid-auto-flow: column;
-		gap: 0.5rem;
-		margin: var(--below-bar) 0 0.75rem;
-	}
-
-	.stats div {
-		background: var(--surface);
-		border-radius: var(--radius);
-		padding: 0.7rem 0.4rem;
-		text-align: center;
-		min-width: 0;
-	}
-
-	.stats dt {
-		font-size: 0.75rem;
-		color: var(--muted);
-	}
-
-	.stats dd {
-		margin: 0.2rem 0 0;
-		font-size: 1.1rem;
-		font-weight: 600;
-		white-space: nowrap;
-		font-variant-numeric: tabular-nums;
+		margin-top: var(--below-bar);
 	}
 
 	.stats small {
@@ -135,21 +116,10 @@
 		margin: -0.25rem 0.25rem 0;
 	}
 
-	.section-title {
-		font-size: 1.3rem;
-		font-weight: 600;
-		margin: 1.25rem 0 0.75rem;
-	}
-
 	.session {
 		display: flex;
 		justify-content: space-between;
 		gap: 1rem;
-		color: inherit;
-	}
-
-	.session:active {
-		opacity: 0.7;
 	}
 
 	.when {
